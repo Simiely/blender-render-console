@@ -17,7 +17,9 @@ sys.path.insert(0, ROOT)
 from brconsole.guimodel import (QUEUE_FINISH, QUEUE_NEXT, QUEUE_STOP,  # noqa: E402
                                 ErrorThrottle, ProgressModel,
                                 fmt_secs_zh, next_queue_action,
+                                output_paths, outputs_complete,
                                 preferred_hidden_on_reload, queue_item_status,
+                                queue_plan, state_completed,
                                 v2_status_lines, v2_status_segments)
 
 
@@ -201,3 +203,94 @@ class TestErrorThrottle(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestQueuePlan(unittest.TestCase):
+    """「跑队列」只跑没跑完的 —— 这是用户"渲完就别再动它"的直接体现。"""
+
+    def test_skips_done(self):
+        items = [{"id": "a", "status": "done"},
+                 {"id": "b", "status": "pending"},
+                 {"id": "c", "status": "failed"}]
+        self.assertEqual([i["id"] for i in queue_plan(items)], ["b", "c"])
+
+    def test_missing_status_treated_as_pending(self):
+        self.assertEqual(len(queue_plan([{"id": "a"}])), 1)
+
+    def test_all_done_gives_empty(self):
+        self.assertEqual(queue_plan([{"id": "a", "status": "done"}]), [])
+
+    def test_empty_and_none(self):
+        self.assertEqual(queue_plan([]), [])
+        self.assertEqual(queue_plan(None), [])
+
+    def test_order_preserved(self):
+        items = [{"id": str(i), "status": "pending"} for i in range(5)]
+        self.assertEqual([i["id"] for i in queue_plan(items)], list("01234"))
+
+
+class TestStateCompleted(unittest.TestCase):
+    """断点是"是否真跑完"的唯一可靠判据（队列状态可能停在待跑/渲染中）。"""
+
+    def test_all_done(self):
+        self.assertTrue(state_completed({"done": 97, "total": 97}))
+        self.assertTrue(state_completed({"done": 98, "total": 97}))
+
+    def test_partial_is_not_completed(self):
+        self.assertFalse(state_completed({"done": 96, "total": 97}))
+
+    def test_zero_total_is_not_completed(self):
+        """没有可跑的帧不构成"已完成"，否则空任务会被标成 done。"""
+        self.assertFalse(state_completed({"done": 0, "total": 0}))
+
+    def test_none_and_empty(self):
+        self.assertFalse(state_completed(None))
+        self.assertFalse(state_completed({}))
+
+
+class TestOutputPaths(unittest.TestCase):
+    """输出路径展开 —— 判断"是否已经渲完"的依据（断点可能被清掉）。"""
+
+    def test_zero_padding_matches_hash_count(self):
+        paths = output_paths("D:/o/f_####", [1, 12, 345])
+        self.assertEqual(paths, ["D:/o/f_0001.png", "D:/o/f_0012.png",
+                                 "D:/o/f_0345.png"])
+
+    def test_two_hashes_means_two_digits(self):
+        self.assertEqual(output_paths("D:/o/f_##", [7]), ["D:/o/f_07.png"])
+
+    def test_existing_extension_not_doubled(self):
+        self.assertEqual(output_paths("D:/o/f_####.exr", [1], "OPEN_EXR"),
+                         ["D:/o/f_0001.exr"])
+
+    def test_extension_follows_format(self):
+        self.assertTrue(output_paths("D:/o/f_####", [1], "OPEN_EXR")[0].endswith(".exr"))
+        self.assertTrue(output_paths("D:/o/f_####", [1], "JPEG")[0].endswith(".jpg"))
+
+    def test_missing_placeholder_or_frames(self):
+        self.assertEqual(output_paths("D:/o/f", [1]), [])
+        self.assertEqual(output_paths("D:/o/f_####", []), [])
+        self.assertEqual(output_paths("", [1]), [])
+
+    def test_unknown_format_without_extension(self):
+        """认不出的格式又不带扩展名 → 不猜（返回空，绝不误判完成）。"""
+        self.assertEqual(output_paths("D:/o/f_####", [1], "WEIRD_FMT"), [])
+
+
+class TestOutputsComplete(unittest.TestCase):
+    def _exists(self, present):
+        return lambda p: p in present
+
+    def test_all_present(self):
+        paths = output_paths("D:/o/f_####", [1, 2])
+        self.assertTrue(outputs_complete("D:/o/f_####", [1, 2], "PNG",
+                                         exists=self._exists(set(paths))))
+
+    def test_one_missing_is_not_complete(self):
+        paths = output_paths("D:/o/f_####", [1, 2])
+        self.assertFalse(outputs_complete("D:/o/f_####", [1, 2], "PNG",
+                                          exists=self._exists({paths[0]})))
+
+    def test_unexpandable_is_not_complete(self):
+        self.assertFalse(outputs_complete("D:/o/f", [1]))
+        self.assertFalse(outputs_complete("D:/o/f_####", []))

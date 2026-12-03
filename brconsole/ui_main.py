@@ -99,6 +99,7 @@ def _wire(app):
     app.btn_program.config(command=app.open_program_settings)
     # P4：队列按钮与选中联动
     app.btn_queue_add.config(command=app.queue_add_project)
+    app.btn_queue_run.config(command=app.queue_run)
     app.btn_queue_copy.config(command=app.queue_copy)
     app.btn_queue_remove.config(command=app.queue_remove)
     app.btn_queue_up.config(command=lambda: app.queue_move(-1))
@@ -187,6 +188,12 @@ def _build_queue(app, parent):
     app.btn_queue_add = ttk.Button(btns, text="＋ 添加工程",
                                    style="Accent.TButton", width=20)
     app.btn_queue_add.pack(fill="x")
+
+    # 跑队列：从第一项「待跑/失败」开始依次跑，已完成的自动跳过。
+    # 之前左栏只能增删排序，没有入口把这套推进逻辑激活 —— 队列等于摆设，
+    # 用户只能逐项点「开始渲染」，队列状态也永远停在「待跑」。
+    app.btn_queue_run = ttk.Button(btns, text="▶ 跑队列（跳过已完成）")
+    app.btn_queue_run.pack(fill="x", pady=(6, 0))
 
     row2 = ttk.Frame(btns)
     row2.pack(fill="x", pady=(6, 0))

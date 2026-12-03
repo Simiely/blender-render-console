@@ -198,3 +198,13 @@ def next_queue_action(active, pos, plan_len):
 def queue_item_status(kind):
     """队列项结束时写进 `queue.json` 的状态。"""
     return "done" if kind == "job_done" else "failed"
+
+
+def queue_plan(items):
+    """「跑队列」要跑的项：状态不是 done 的全部保留（顺序不变）。
+
+    已完成的跳过、失败的重试 —— 这与用户的直觉一致（"再跑一遍没跑完的"）。
+    想重渲某个已完成的项：先清空它的断点，它会自己回到可跑状态。
+    """
+    return [i for i in (items or [])
+            if (i.get("status") or "pending") != "done"]

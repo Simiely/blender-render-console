@@ -30,7 +30,7 @@ from . import (applock, autostart, crashlog, diskspace, locate, notify, power,
                queue_store, taskstore, theme)
 from . import __version__
 from .layout import FROZEN_SUBDIR
-from .core import JobConfig, RenderJob
+from .core import JobConfig, RenderJob, state_file_for
 from .guimodel import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP,
                        DEFAULT_RETRY, DENOISE_CHOICES, DENOISERS, DEPTH_KEEP_LABEL,
                        DEVICES, ENGINES, FORMATS,
@@ -45,10 +45,11 @@ from .guimodel import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP,
                        aftermath_plan, event_line, fields_from_detail,
                        frames_preview, guess_state_path,
                        new_segment, next_queue_action, normalise_segment,
+                       queue_plan,
                        preferred_hidden_on_reload, queue_item_status,
-                       scene_to_config, settle_task_action,
-                       state_summary, v2_status_segments)
-from .inspect import (read_blend_info, scene_detail, scene_names,
+                       outputs_complete, scene_to_config, settle_task_action,
+                       state_completed, state_summary, v2_status_segments)
+from .inspect import (cached_info, read_blend_info, scene_detail, scene_names,
                       summarize as summarize_blend)
 
 POLL_MS = 80
@@ -169,6 +170,9 @@ class App(object):
         # 却变成两个（旧的那项一直都在存档里，只是没显示）。
         # 开机自启模式稍后由 try_autostart_resume 处理，这里只负责显示。
         self.root.after(0, self._queue_refresh)
+        # 队列状态以**断点为准**校正一次：程序被强杀时项会停在「渲染中」，
+        # 而"点了开始渲染但没走队列"的项会永远停在「待跑」——两种都会误导用户。
+        self.root.after(60, self._reconcile_queue_status)
         if demo:
             self._setup_demo()
         elif autostart_mode:
@@ -432,6 +436,17 @@ class App(object):
                                    "读取工程配置需要先指定 blender.exe。")
             return
 
+        # 缓存命中就**不进入读取流程**：工程没改过时这一下是 1ms 的事，
+        # 没必要让用户看"正在读取工程配置…"的等待态。
+        if not force:
+            hit = cached_info(blender, blend)
+            if hit is not None:
+                self._inspected_path = blend
+                self._scene_info = None
+                self._reset_scene_combo()
+                self._apply_inspect(hit)
+                return
+
         self._inspecting = True
         self._inspected_path = blend
         # 换工程了：旧工程的场景列表立刻作废，读完再填（否则会拿旧场景名去渲染）
@@ -652,6 +667,76 @@ class App(object):
         self._queue_refresh()
         self.on_inspect()            # 读取完成后 _apply_inspect 会 update_config
 
+    def _reconcile_queue_status(self):
+        """启动时按断点校正队列状态。
+
+        两种残留：①程序被强杀 → 项停在「渲染中」；②用户点「开始渲染」而不是
+        「跑队列」→ 项停在「待跑」，即使早就渲完了。两者都会让用户以为"没跑过"，
+        继而重新读一遍配置、甚至重跑一遍。
+
+        **断点是否全部完成**是唯一可靠判据（它由渲染过程逐帧写入）。
+        注意：校正只改**显示状态**，断点本身一个字都不动 —— 想重渲仍然可以
+        清空断点后照常跑。
+        """
+        try:
+            items = (queue_store.load() or {}).get("items") or []
+            changed = False
+            for item in items:
+                status = item.get("status") or "pending"
+                if status == "done":
+                    continue
+                cfg = item.get("config") or {}
+                sp = state_file_for(cfg.get("output_template") or "",
+                                    cfg.get("state_path"))
+                summary = state_summary(sp)
+                # 断点会丢（用户清过、或只拷了图片），输出文件不会 —— 两者任一成立即算完成
+                done_all = (state_completed(summary) or outputs_complete(
+                    cfg.get("output_template"), cfg.get("frames"),
+                    cfg.get("file_format")))
+                if done_all:
+                    queue_store.set_status(item["id"], "done")
+                    changed = True
+                    how = ("断点 %d/%d" % (summary["done"], summary["total"])
+                           if state_completed(summary) else "输出文件齐全")
+                    self._log("队列项已渲完（%s），状态校正为「完成」：%s"
+                              % (how, os.path.basename(cfg.get("blend") or "")))
+                elif status == "running":
+                    # 断点没完成 = 上次被中断；退回待跑，点「跑队列」会接着跑
+                    queue_store.set_status(item["id"], "pending")
+                    changed = True
+                    self._log("队列项上次被中断，退回「待跑」：%s"
+                              % os.path.basename(cfg.get("blend") or ""))
+            if changed:
+                self._queue_refresh()
+        except Exception as e:
+            self._ui_error("校正队列状态", e)
+
+    def queue_run(self):
+        """依次跑队列里所有未完成的项；已完成的自动跳过。
+
+        为什么需要它：左栏原先只有「添加/复制/移除/上移/下移」，没有入口把
+        `_queue_active/_queue_plan` 这套推进逻辑激活 —— 队列只能当备忘录，
+        用户必须逐项点「开始渲染」，而队列状态永远停在「待跑」。
+        """
+        if self.prog.running or getattr(self, "_queue_active", False):
+            self._log("正在渲染，队列不能重复启动")
+            return
+        items = (queue_store.load() or {}).get("items") or []
+        if not items:
+            self._log("队列是空的：先点「＋ 添加工程」")
+            return
+        plan = queue_plan(items)
+        if not plan:
+            self._log("队列里 %d 项都已完成，没有要跑的了" % len(items))
+            return
+        self._queue_plan = plan
+        self._queue_pos = 0
+        self._queue_active = True
+        skipped = len(items) - len(plan)
+        self._log("开始跑队列：%d 项待跑%s"
+                  % (len(plan), "（跳过 %d 项已完成）" % skipped if skipped else ""))
+        self._queue_step()
+
     def _selected_queue_item(self):
         sel = self.qtree.selection() if getattr(self, "qtree", None) else ()
         if not sel:
@@ -755,21 +840,26 @@ class App(object):
             self.root.after(200, self._queue_step)
 
     def _queue_finished(self, kind):
-        """一项跑完：写状态，再推进下一项。只在队列模式下动作。"""
-        if not getattr(self, "_queue_active", False):
-            return
+        """一项跑完：写状态；队列模式下再推进下一项。
+
+        ⚠️ 状态更新**不依赖队列模式**。用户可能点选队列项后直接按「开始渲染」
+        （没走「跑队列」），那一项同样该标完成 —— 否则它永远显示"待跑"，
+        下次开机还会被当成没跑过（用户实测：渲完的工程状态仍是 pending）。
+        绑定是否对得上，由 `on_start` 里的工程校验保证（换了工程就解绑）。
+        """
         # P-18：这段在 `_handle` 里跑，整体异常虽被 `_poll` 兜住，但那样
         # `after(400)` 就不会注册 —— 队列静默停在已完成这一项。所以这里自己兜，
         # 保证"标记状态 + 排下一步"无论前面出什么事都一定发生。
+        item_id = getattr(self, "_queue_current_id", None)
         try:
-            item_id = getattr(self, "_queue_current_id", None)
             if item_id:
                 queue_store.set_status(item_id, queue_item_status(kind))
             self._queue_refresh()
         except Exception as e:
             self._ui_error("队列单项收尾", e)
-        finally:
-            self.root.after(400, self._queue_step)
+        if not getattr(self, "_queue_active", False):
+            return
+        self.root.after(400, self._queue_step)
 
     def _queue_step(self):
         """队列推进的统一钩子：单步异常留痕，队列继续往下走。"""
@@ -1183,6 +1273,16 @@ class App(object):
         if level == "warn":
             for line in why.splitlines():
                 self._log("! %s" % line)
+
+        # 队列项绑定校验：表单里的工程已经换成别的了，就别把这一趟算到
+        # 原来那一项的头上（否则会把别人的状态改成"完成"）。
+        cid = getattr(self, "_queue_current_id", None)
+        if cid:
+            items = (queue_store.load() or {}).get("items") or []
+            bound = next((i for i in items if i.get("id") == cid), None)
+            bound_blend = ((bound or {}).get("config") or {}).get("blend") or ""
+            if not bound or os.path.abspath(bound_blend) != os.path.abspath(cfg.blend):
+                self._queue_current_id = None
 
         return self._launch(cfg, blender)
 

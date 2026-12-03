@@ -38,7 +38,8 @@ from .constants import (  # noqa: F401
     SCENE_PLACEHOLDERS)
 from .events import (QUEUE_FINISH, QUEUE_NEXT, QUEUE_STOP,  # noqa: F401
                      aftermath_plan, event_line, event_text, next_queue_action,
-                     outcome_reason, queue_item_status, settle_task_action)
+                     outcome_reason, queue_item_status, queue_plan,
+                     settle_task_action)
 from .form import (FormModel, checks_from_hidden, coerce_depth,  # noqa: F401
                    default_depth_for, depth_choices, depth_value,
                    depths_for, fields_from_detail, format_ext_for,
@@ -53,7 +54,8 @@ from .frames import (_ap_intersection, _ap_union_count, _capped_frames,  # noqa:
 from .logs import ErrorThrottle, LogModel, NativeLineFilter  # noqa: F401
 from .progress import (ProgressModel, fmt_secs_zh, v2_status_lines,  # noqa: F401
                        v2_status_segments)
-from .stateinfo import guess_state_path, state_summary  # noqa: F401
+from .stateinfo import (guess_state_path, output_paths,  # noqa: F401
+                        outputs_complete, state_completed, state_summary)
 
 __all__ = [
     # 历史兼容的导入别名
@@ -87,5 +89,6 @@ __all__ = [
     # 模型
     "ProgressModel", "NativeLineFilter", "LogModel",
     # 断点
-    "guess_state_path", "state_summary",
+    "guess_state_path", "output_paths", "outputs_complete",
+    "state_completed", "state_summary",
 ]

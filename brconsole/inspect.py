@@ -261,6 +261,20 @@ def _cache_write(blender_exe, blend, info):
             pass
 
 
+def cached_info(blender_exe, blend):
+    """只查缓存（不启动 Blender）。命中返回 info（带 `from_cache`），否则 None。
+
+    界面用它**在读之前**判断：工程没改过就别演"正在读取工程配置…" ——
+    读完再说是缓存，用户已经白等了一秒的心跳。
+    """
+    hit = _cache_read(blender_exe, blend)
+    if hit is None:
+        return None
+    hit = dict(hit)
+    hit["from_cache"] = True
+    return hit
+
+
 def read_blend_info(blender_exe, blend, timeout=180, keep_script=False,
                     use_cache=False):
     """读一个 .blend 的渲染配置。返回 dict；失败时 dict 里带 `error`。
