@@ -164,3 +164,26 @@ class LogModel(object):
 
     def __len__(self):
         return len(self._pending)
+
+
+class ErrorThrottle(object):
+    """同类异常节流：`interval` 秒内只报一次（P-16 的配套逻辑）。
+
+    为什么需要：坏事件可能每 80ms 来一条（心跳频率），不节流会把真正的错误
+    信息瞬间冲走 —— 和 `NativeLineFilter` 折叠采样行是同一个道理。
+    纯逻辑、可注入时钟，单测不 sleep。
+    """
+
+    def __init__(self, interval=30.0, clock=None):
+        self.interval = interval
+        self._clock = clock or time.time
+        self._last_sig = None
+        self._last_at = 0.0
+
+    def should_report(self, sig, now=None):
+        """该不该报这一条。相同 `sig` 且未超间隔 → False。"""
+        now = self._clock() if now is None else now
+        if sig == self._last_sig and (now - self._last_at) < self.interval:
+            return False
+        self._last_sig, self._last_at = sig, now
+        return True

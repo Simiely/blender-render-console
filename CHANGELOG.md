@@ -2,6 +2,33 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.15.0] - 2026-12-03
+
+**界面决策逻辑抽到可测层（P3-1）** + 修复一个藏了两轮的重复定义 bug。
+主线：把"出过 bug 的判断"从 `gui_legacy.App` 里搬进 `guimodel`，让它们能被单测钉住。
+
+### 修复
+
+- **P-17 补完：切队列项时集合设置串项**。`_apply_form_model` 有**两份定义**，
+  后一份覆盖前一份，而只有被覆盖的那份恢复了集合勾选 —— 控件不更新，
+  紧接着 `_collect_form()` 用旧勾选覆盖快照。已删除旧定义并合并为一份
+  （含集合恢复 + 状态标签刷新）。坑 72。
+
+### 重构（纯逻辑下沉，行为不变）
+
+- `guimodel.progress.v2_status_lines()`：v2 状态栏两行文案（P-16 高频路径）
+- `guimodel.progress.fmt_secs_zh()`：中文时长（原 `gui_legacy._fmt_secs`）
+- `guimodel.form.preferred_hidden_on_reload()`：重读配置时用谁的隐藏列表（P-17 决策）
+- `guimodel.events.next_queue_action()` / `queue_item_status()`：队列推进（P-18 决策）
+- `guimodel.logs.ErrorThrottle`：同类异常 30 秒只报一次（P-16 配套）
+
+界面层现在只做"取值 → 调纯函数 → 设控件"。
+
+### 验证
+
+**553 条单测**（新增 21 条 `test_ui_logic.py`，覆盖 P-16/P-17/P-18 的全部分支）、
+`pyflakes` 无未定义名/无重复定义、边界无违规、打包五项自检通过。
+
 ## [0.14.0] - 2026-12-03
 
 **让失败可见**：P0 三项（界面回调异常/线程异常落盘、渲染日志默认落文件）+ 两项日志性能优化。

@@ -423,3 +423,21 @@ class FormModel(object):
             restart_delay=self.restart_delay,
             max_no_progress_rounds=no_progress)
         return cfg, errors, warns
+
+
+def preferred_hidden_on_reload(current_hidden, same_blend, has_ui_checks):
+    """重读工程配置时，集合隐藏列表该采用哪一份（P-17 的决策本体）。
+
+    三种情形：
+
+    | 情形 | 采用 | 为什么 |
+    |---|---|---|
+    | 同一工程 + 界面已有勾选区 | **用户当前手选** | 用户刚取消的勾选不能被"读配置"抹掉 |
+    | 换了工程 | `None`（用工程现状） | 新工程的 hidden 与旧勾选无关 |
+    | 首次读（还没有勾选区） | `None`（用工程现状） | 工程里 `hide_render` 的现状就是初始值 |
+
+    返回 `None` 表示"交给 `_set_collections` 按工程现状重建"。
+    """
+    if has_ui_checks and same_blend:
+        return list(current_hidden or ())
+    return None

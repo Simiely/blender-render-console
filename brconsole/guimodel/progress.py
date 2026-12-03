@@ -181,3 +181,60 @@ class ProgressModel(object):
         return {"total": self.total, "done": self.done, "failed": self.failed,
                 "exhausted": self.exhausted, "restarts": self.restarts,
                 "crashes": self.crashes, "elapsed": self.elapsed, "ok": self.ok}
+
+
+def fmt_secs_zh(sec):
+    """秒 → 中文时长（v2 状态栏用）。负数/空给「—」。
+
+    原先在 `gui_legacy._fmt_secs` 里，属于"界面文案"却混在界面文件里；
+    移到这里是为了能单测（边界：None / 0 / 负数 / 跨小时）。
+    """
+    try:
+        sec = int(round(float(sec)))
+    except (TypeError, ValueError):
+        return "—"
+    if sec <= 0:
+        return "—"
+    if sec >= 3600:
+        return "%d 时 %02d 分" % (sec // 3600, (sec % 3600) // 60)
+    if sec >= 60:
+        return "%d 分 %02d 秒" % (sec // 60, sec % 60)
+    return "%d 秒" % sec
+
+
+def v2_status_lines(p, state_text="", queue_pos_text="", now=None):
+    """v2 操作条右侧两行文案 → `(行1, 行2)`。**纯拼装，不碰任何控件。**
+
+    行1：帧数 / 剩余 / 断点 / 队列位置
+    行2：已用 → 单帧 → 速度 → 还剩 → 预计完成（这一行是"现在几点能好"）
+
+    为什么单独抽出来：P-16 的心跳假死修好后，"文案拼装"仍是每次心跳都跑的
+    高频路径，且出过「帧数分母不对 / 断点文案骗人」这类问题。放到这里可以用
+    单测钉住每种状态，而不用起 Tk。（`now` 仅测试注入，生产不传。）
+    """
+    now = time.time() if now is None else now
+
+    # ---- 行1 ----
+    l1 = []
+    if p.total:
+        l1.append("帧 %d / %d" % (p.done, p.total))
+        rem = p.total - p.done
+        if rem > 0:
+            l1.append("剩余 %d 帧" % rem)
+    if state_text:
+        l1.append(state_text)
+    if queue_pos_text:
+        l1.append(queue_pos_text)
+    line1 = "　·　".join(l1) or "就绪"
+
+    # ---- 行2 ----
+    ts = []
+    if p.elapsed:
+        ts.append("已用 " + fmt_secs_zh(p.elapsed))
+    if p.per_frame:
+        ts.append("单帧 %.1f 秒" % p.per_frame)
+        ts.append("速度 %d 帧/分" % max(1, int(60.0 / max(p.per_frame, 0.01))))
+    if p.eta_sec:
+        ts.append("还剩 " + fmt_secs_zh(p.eta_sec))
+        ts.append("预计 %s 完成" % fmt_clock(now + p.eta_sec))
+    return line1, "　·　".join(ts)

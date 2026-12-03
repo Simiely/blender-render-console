@@ -173,3 +173,28 @@ def event_line(kind, ev):
     symbol = {"frame_error": "✗ ", "crash": "⚠ ", "restart": "↻ ",
               "give_up": "✗ ", "no_progress": "✗ "}.get(kind, "")
     return symbol + text
+
+
+# ---------------- 队列推进（P-18 的决策本体） ----------------
+QUEUE_NEXT = "next"      # 继续跑下一项
+QUEUE_FINISH = "finish"  # 已到队尾：收尾并清掉活跃标记
+QUEUE_STOP = "stop"      # 压根不在队列模式：什么都不做
+
+
+def next_queue_action(active, pos, plan_len):
+    """队列推进 → `next` / `finish` / `stop`。
+
+    原先这段判断写在 `gui_legacy._run_next_queue_item` 里，和 tkinter 控件、
+    异常兜底缠在一起，没法单测 —— P-18（队列静默断链）就是在这个接缝上出的。
+    抽成纯函数后，三个分支都能钉住。
+    """
+    if not active:
+        return QUEUE_STOP
+    if pos >= plan_len:
+        return QUEUE_FINISH
+    return QUEUE_NEXT
+
+
+def queue_item_status(kind):
+    """队列项结束时写进 `queue.json` 的状态。"""
+    return "done" if kind == "job_done" else "failed"

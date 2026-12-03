@@ -29,18 +29,20 @@ from .layout import FROZEN_SUBDIR
 from .core import JobConfig, RenderJob
 from .guimodel import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP,
                        DEFAULT_RETRY, DEPTH_KEEP_LABEL, DEVICES, ENGINES, FORMATS,
-                       RETRY_CHOICES, SCENE_NEED_READ_LABEL,
+                       QUEUE_FINISH, QUEUE_STOP, RETRY_CHOICES,
+                       SCENE_NEED_READ_LABEL,
                        checks_from_hidden, hidden_from_checks,
                        coerce_depth, depth_choices, depth_value, format_ext_for,
                        format_from_label, format_label, retarget_extension,
                        retry_note,
-                       SCENE_PLACEHOLDERS, FormModel, LogModel, NativeLineFilter,
-                       ProgressModel,
+                       SCENE_PLACEHOLDERS, ErrorThrottle, FormModel, LogModel,
+                       NativeLineFilter, ProgressModel,
                        aftermath_plan, event_line, fields_from_detail,
                        frames_preview, guess_state_path,
-                       new_segment, normalise_segment,
+                       new_segment, next_queue_action, normalise_segment,
+                       preferred_hidden_on_reload, queue_item_status,
                        scene_to_config, settle_task_action,
-                       state_summary)
+                       state_summary, v2_status_lines)
 from .inspect import (read_blend_info, scene_detail, scene_names,
                       summarize as summarize_blend)
 
@@ -70,23 +72,6 @@ AFTERMATH_BY_LABEL = {label: value for label, value in AFTERMATH_LABELS}
 
 
 def _stamp():
-    return time.strftime("%m-%d %H:%M:%S")
-
-
-def _fmt_secs(sec):
-    """秒数 → 中文时长（v2 状态栏用）。负数/空给"—"。"""
-    try:
-        sec = int(round(float(sec)))
-    except (TypeError, ValueError):
-        return "—"
-    if sec <= 0:
-        return "—"
-    if sec >= 3600:
-        return "%d 时 %02d 分" % (sec // 3600, (sec % 3600) // 60)
-    if sec >= 60:
-        return "%d 分 %02d 秒" % (sec // 60, sec % 60)
-    return "%d 秒" % sec
-    # 带日期：过夜渲染跨天后，"01:23:45"分不清是今天还是昨天
     return time.strftime("%m-%d %H:%M:%S")
 
 
@@ -898,12 +883,10 @@ class App(object):
             # 工程里 hide_render 的现状重建勾选区 —— 用户取消了某个勾选，再点一次
             # 「读取配置」就把选择抹回全勾选，hidden_collections 跟着变回 []，
             # 表现就是"集合功能没反应"。首读时还没有控件，自然用工程现状。
-            keep = None
-            if self._collection_vars:
-                same_blend = (os.path.abspath(self.v_blend.get().strip())
-                              == os.path.abspath((detail.get("blend") or "").strip()))
-                if same_blend:
-                    keep = self._hidden_collections()
+            same_blend = (os.path.abspath(self.v_blend.get().strip())
+                          == os.path.abspath((detail.get("blend") or "").strip()))
+            keep = preferred_hidden_on_reload(
+                self._hidden_collections(), same_blend, bool(self._collection_vars))
             self._set_collections(detail.get("collections") or (), preferred_hidden=keep)
         return fields
 
@@ -977,38 +960,6 @@ class App(object):
         names = list(self._collection_vars)
         checked = [n for n, v in self._collection_vars.items() if v.get()]
         return hidden_from_checks(names, checked)
-
-    def _apply_form_model(self, fm):
-        """把一份 FormModel 铺到界面上（切队列项 / 跑队列前用）。
-
-        与 `_fill_from_detail` 的分工：那个是「从 .blend 读到的值」填表单，
-        这个是「从队列快照里的 JobConfig」填表单 —— 后者是用户当时改过的值，
-        优先级更高，所以不复用读取那套补全规则。
-        """
-        self.v_blend.set(fm.blend or "")
-        self.v_blender.set(fm.blender or "")
-        self.v_output.set(fm.output or "")
-        self.v_scene.set(fm.scene or SCENE_NEED_READ_LABEL)
-        self._set_segments([dict(s) for s in (fm.segments or [new_segment()])])
-        self.v_engine.set(fm.engine or ENGINES[0][1])
-        self.v_samples.set(fm.samples or "")
-        self.v_device.set(fm.device or DEVICES[0][1])
-        self.v_w.set(fm.width or "")
-        self.v_h.set(fm.height or "")
-        self.v_pct.set(fm.pct or "")
-        self.v_format.set(format_label(fm.file_format or FORMATS[0][0]))
-        self._sync_depth_ui(format_from_label(self.v_format.get()),
-                            fm.color_depth)
-        self.v_resume.set(bool(fm.resume))
-        self.v_retry.set(fm.retry or DEFAULT_RETRY)
-        self.lbl_retry_note.configure(text=retry_note(self.v_retry.get()))
-        # 集合：FormModel 存 hidden 列表，界面要反成勾选态
-        if self._collection_vars:
-            shown = set(checks_from_hidden(list(self._collection_vars),
-                                           fm.hidden_collections))
-            for name, var in self._collection_vars.items():
-                var.set(name in shown)
-        self._refresh_state_label()
 
     # ---------------- 渲染队列（v0.10.0 的能力） ----------------
     def open_queue(self):
@@ -1175,10 +1126,13 @@ class App(object):
         self._run_next_queue_item()
 
     def _run_next_queue_item(self):
-        if not getattr(self, "_queue_active", False):
-            return
         plan = getattr(self, "_queue_plan", [])
-        if self._queue_pos >= len(plan):
+        action = next_queue_action(
+            bool(getattr(self, "_queue_active", False)),
+            getattr(self, "_queue_pos", 0), len(plan))
+        if action == QUEUE_STOP:
+            return
+        if action == QUEUE_FINISH:
             self._queue_active = False
             self._queue_pos_text = ""
             self._log("队列全部跑完")
@@ -1210,8 +1164,7 @@ class App(object):
         try:
             item_id = getattr(self, "_queue_current_id", None)
             if item_id:
-                queue_store.set_status(item_id,
-                                       "done" if kind == "job_done" else "failed")
+                queue_store.set_status(item_id, queue_item_status(kind))
             self._queue_refresh()
         except Exception as e:
             self._ui_error("队列单项收尾", e)
@@ -1475,12 +1428,18 @@ class App(object):
         self.lbl_retry_note.configure(text=retry_note(self.v_retry.get()))
 
     def _apply_form_model(self, fm):
-        """把 `FormModel` 铺到控件上（开机续跑回填用）。"""
+        """把 `FormModel` 铺到控件上（切队列项 / 开机续跑回填用）。
+
+        ⚠️ 这个函数曾经有**两份定义**（旧的一份在后、把新的覆盖了），旧版少了
+        集合勾选恢复 —— 表现是「切队列项后集合设置串项/丢失」：控件没更新，
+        紧接着 `_collect_form()` 又用旧勾选把快照里的 hidden 覆盖掉。
+        见 `rules/关键坑.md` 坑 72。
+        """
         self.form = fm
         self.v_blend.set(fm.blend)
         self.v_blender.set(fm.blender)
         self.v_output.set(fm.output)
-        self._set_segments(fm.segments)
+        self._set_segments([dict(s) for s in (fm.segments or [new_segment()])])
         self.v_engine.set(fm.engine)
         self.v_samples.set(fm.samples)
         self.v_device.set(fm.device)
@@ -1489,7 +1448,7 @@ class App(object):
         self.v_pct.set(fm.pct)
         self.v_format.set(format_label(fm.file_format))
         self._sync_depth_ui(format_from_label(self.v_format.get()), fm.color_depth)
-        self.v_scene.set(fm.scene)
+        self.v_scene.set(fm.scene or SCENE_NEED_READ_LABEL)
         self.v_resume.set(fm.resume)
         # 存档里的次数已经由 `FormModel.from_config` 变成下拉文案，这里贴上去 + 刷新说明。
         # 预设里没有的次数（老存档里的"7 次"）要临时补进候选，否则 readonly 的下拉
@@ -1502,6 +1461,15 @@ class App(object):
         fit_combobox(self.cmb_retry, values)
         self.v_retry.set(label)
         self._sync_retry_note()
+        # 集合：FormModel 存的是 hidden 列表，界面要反成勾选态。
+        # 不恢复的话，`_collect_form()` 随后会用**上一个工程的勾选**把快照覆盖掉。
+        if self._collection_vars:
+            shown = set(checks_from_hidden(list(self._collection_vars),
+                                           fm.hidden_collections))
+            for name, var in self._collection_vars.items():
+                var.set(name in shown)
+            self._update_collection_hint()
+        self._refresh_state_label()
 
     def _save_task(self, cfg, blender):
         """点击开始后**先存档再跑**：只有这样，进程被强杀时才有东西可供开机续跑。"""
@@ -1907,12 +1875,12 @@ class App(object):
         同类异常 30 秒内只报一次 —— 坏事件可能每 80ms 来一条，刷屏会把真正的
         错误信息冲走（和 NativeLineFilter 折叠采样行是同一个道理）。
         """
+        throttle = getattr(self, "_ui_throttle", None)
+        if throttle is None:
+            throttle = self._ui_throttle = ErrorThrottle(30.0)
         sig = "%s|%s: %s" % (where, type(exc).__name__, exc)
-        now = time.time()
-        if (sig == getattr(self, "_ui_error_last", None)
-                and now - getattr(self, "_ui_error_at", 0) < 30):
+        if not throttle.should_report(sig):
             return
-        self._ui_error_last, self._ui_error_at = sig, now
         try:
             self.log.add("! 界面异常（%s）：%s: %s —— 渲染不受影响，界面继续刷新"
                          % (where, type(exc).__name__, exc))
@@ -2151,35 +2119,16 @@ class App(object):
     def _refresh_v2_status(self, p):
         """v2 状态栏两行：帧数一行，时间一行（预计完成突出）。
 
+        文案拼装在 `guimodel.progress.v2_status_lines()`（纯函数、有单测）；
+        这里只负责"取三个值 → 算两行 → 设两个控件"。
         拆分依据：用户看到一半想换算剩余时间、看到一半想安排别的事——
         两个问题在不同时刻问出来，所以分开两行，互不干扰。
         """
         self._set_text(self.lbl_pct, "%d%%" % int(p.fraction * 100))
-
-        # 行1：帧数 + 断点 + 队列位置
-        l1 = []
-        if p.total:
-            l1.append("帧 %d / %d" % (p.done, p.total))
-            rem = p.total - p.done
-            if rem > 0:
-                l1.append("剩余 %d 帧" % rem)
-        if self._state_text:
-            l1.append(self._state_text)
-        if self._queue_pos_text:
-            l1.append(self._queue_pos_text)
-        self._set_text(self.lbl_prog, "　·　".join(l1) or "就绪")
-
-        # 行2：时间流（已用 → 单帧 → 速度 → 还剩 → 预计完成）
-        ts = []
-        if p.elapsed:
-            ts.append("已用 " + _fmt_secs(p.elapsed))
-        if p.per_frame:
-            ts.append("单帧 %.1f 秒" % p.per_frame)
-            ts.append("速度 %d 帧/分" % max(1, int(60.0 / max(p.per_frame, 0.01))))
-        if p.eta_sec:
-            ts.append("还剩 " + _fmt_secs(p.eta_sec))
-            ts.append("预计 %s 完成" % fmt_clock(time.time() + p.eta_sec))
-        self._set_text(self.lbl_eta, "　·　".join(ts))
+        line1, line2 = v2_status_lines(
+            p, self._state_text, self._queue_pos_text)
+        self._set_text(self.lbl_prog, line1)
+        self._set_text(self.lbl_eta, line2)
 
     def _refresh_state_label(self):
         info = state_summary(guess_state_path(self.v_output.get()))
