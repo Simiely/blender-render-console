@@ -51,7 +51,8 @@ from .frames import (_ap_intersection, _ap_union_count, _capped_frames,  # noqa:
                      frames_to_segments, frames_to_text, new_segment,
                      normalise_segment, segment_label, segments_to_frames)
 from .logs import ErrorThrottle, LogModel, NativeLineFilter  # noqa: F401
-from .progress import ProgressModel, fmt_secs_zh, v2_status_lines  # noqa: F401
+from .progress import (ProgressModel, fmt_secs_zh, v2_status_lines,  # noqa: F401
+                       v2_status_segments)
 from .stateinfo import guess_state_path, state_summary  # noqa: F401
 
 __all__ = [

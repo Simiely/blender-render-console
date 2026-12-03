@@ -381,12 +381,13 @@ def _build_bar(app, parent):
     right = tk.Frame(parent, bg=theme.PANEL2)
     right.pack(side="right", padx=(0, 10), pady=4)
 
-    app.lbl_prog = tk.Label(right, text="就绪", bg=theme.PANEL2, fg=theme.MUTED,
-                            font=("Microsoft YaHei UI", 8))
-    app.lbl_prog.pack(anchor="e")
-    app.lbl_eta = tk.Label(right, text="", bg=theme.PANEL2, fg=theme.BRIGHT,
-                           font=("Microsoft YaHei UI", 9, "bold"))
-    app.lbl_eta.pack(anchor="e", pady=(1, 0))
+    # 两行都是**容器**：实际文字由 `App._fill_segments()` 按片段铺 Label，
+    # 这样"剩余 32 帧 / 还剩 5 分 28 秒 / 预计 15:58 完成"能单独突出，
+    # 其余（帧数、已用、单帧、速度、断点）保持灰字弱化。
+    app.prog_line = tk.Frame(right, bg=theme.PANEL2)
+    app.prog_line.pack(anchor="e")
+    app.eta_line = tk.Frame(right, bg=theme.PANEL2)
+    app.eta_line.pack(anchor="e", pady=(1, 0))
 
 
 # ============================================================

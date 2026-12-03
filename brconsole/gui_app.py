@@ -47,7 +47,7 @@ from .guimodel import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP,
                        new_segment, next_queue_action, normalise_segment,
                        preferred_hidden_on_reload, queue_item_status,
                        scene_to_config, settle_task_action,
-                       state_summary, v2_status_lines)
+                       state_summary, v2_status_segments)
 from .inspect import (read_blend_info, scene_detail, scene_names,
                       summarize as summarize_blend)
 
@@ -149,6 +149,7 @@ class App(object):
         self._inspecting = False
         self._scene_info = None          # 最近一次读到的工程配置（含各场景详情）
         self._frame_preview = []         # 帧段列表展开后的帧号（实时回显的副产物）
+        self._seg_cache = {}             # 状态栏分段 Label 的缓存（内容没变就不重建）
 
         root.title(WINDOW_TITLE)   # 与 applock.focus_window 按标题找窗口共用同一句
         # P0-1：tk 的按钮/下拉回调异常默认只打印到 stderr，打包成 --windowed 后
@@ -1691,6 +1692,37 @@ class App(object):
         except Exception:
             pass
 
+    def _fill_segments(self, frame, key, segments):
+        """把 `(text, emphasized)` 片段铺成一排 Label（状态栏用）。
+
+        为什么不用单个 Label 拼字符串：用户要"关键数字跳出来、其余普通" ——
+        单一 Label 只有一个颜色。分段后「剩余 N 帧 / 还剩 X / 预计 HH:MM」
+        用强调色+粗体，其余用灰色小字。
+
+        性能：以整组片段做签名，内容没变直接返回（心跳 80ms，但文字几十秒
+        才变一次）；真变了才销毁重建那几个 Label —— 一屏最多 9 个，代价可忽略。
+        """
+        sig = tuple(segments)
+        cache = self._seg_cache.get(key)
+        if cache is not None and cache["sig"] == sig:
+            return
+        if cache is None:
+            cache = self._seg_cache[key] = {"sig": None, "widgets": []}
+        for w in cache["widgets"]:
+            w.destroy()
+        widgets = []
+        for text, emph in segments:
+            if not text:
+                continue
+            lbl = tk.Label(
+                frame, text=text, bg=theme.PANEL2,
+                fg=(theme.ACCENT if emph else theme.MUTED),
+                font=(theme.FONT_STATUS_EMPH if emph else theme.FONT_STATUS))
+            lbl.pack(side="left")
+            widgets.append(lbl)
+        cache["sig"] = sig
+        cache["widgets"] = widgets
+
     def _refresh_v2_status(self, p):
         """v2 状态栏两行：帧数一行，时间一行（预计完成突出）。
 
@@ -1700,10 +1732,10 @@ class App(object):
         两个问题在不同时刻问出来，所以分开两行，互不干扰。
         """
         self._set_text(self.lbl_pct, "%d%%" % int(p.fraction * 100))
-        line1, line2 = v2_status_lines(
+        line1, line2 = v2_status_segments(
             p, self._state_text, self._queue_pos_text)
-        self._set_text(self.lbl_prog, line1)
-        self._set_text(self.lbl_eta, line2)
+        self._fill_segments(self.prog_line, "prog", line1)
+        self._fill_segments(self.eta_line, "eta", line2)
 
     def _refresh_state_label(self):
         info = state_summary(guess_state_path(self.v_output.get()))

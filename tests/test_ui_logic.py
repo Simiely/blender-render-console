@@ -18,7 +18,7 @@ from brconsole.guimodel import (QUEUE_FINISH, QUEUE_NEXT, QUEUE_STOP,  # noqa: E
                                 ErrorThrottle, ProgressModel,
                                 fmt_secs_zh, next_queue_action,
                                 preferred_hidden_on_reload, queue_item_status,
-                                v2_status_lines)
+                                v2_status_lines, v2_status_segments)
 
 
 def prog(**kw):
@@ -76,6 +76,68 @@ class TestV2StatusLines(unittest.TestCase):
         # 还没拿到总帧数（读配置中）：行1 回落到"就绪"，不该显示 0/0
         line1, _ = v2_status_lines(prog(total=0, done=0), now=1700000000)
         self.assertEqual(line1, "就绪")
+
+
+class TestStatusSegments(unittest.TestCase):
+    """状态栏强调规则：只有「剩余 N 帧 / 还剩 X / 预计 HH:MM」突出。
+
+    用户原话："利余32帧，还剩5分28秒 预计 15:58完成 这些小突出显示，
+    其他的部分普通显示就行了。" —— 这些断言就是那句话的可执行版本。
+    """
+
+    def _emph(self, segs):
+        return [t for t, e in segs if e]
+
+    def test_running_only_key_numbers_emphasized(self):
+        l1, l2 = v2_status_segments(
+            prog(total=97, done=65, elapsed=328, per_frame=0.4, eta_sec=328),
+            now=1700000000)
+        self.assertEqual(self._emph(l1), ["剩余 32 帧"])
+        self.assertEqual(len(self._emph(l2)), 2)
+        self.assertTrue(self._emph(l2)[0].startswith("还剩"))
+        self.assertTrue(self._emph(l2)[1].startswith("预计"))
+
+    def test_counts_and_speed_not_emphasized(self):
+        l1, l2 = v2_status_segments(
+            prog(total=97, done=65, elapsed=328, per_frame=0.4, eta_sec=328),
+            now=1700000000)
+        plain1 = [t for t, e in l1 if not e]
+        plain2 = [t for t, e in l2 if not e]
+        self.assertIn("帧 65 / 97", plain1)
+        self.assertTrue(any("已用" in t for t in plain2))
+        self.assertTrue(any("单帧" in t for t in plain2))
+        self.assertTrue(any("速度" in t for t in plain2))
+
+    def test_state_and_queue_are_plain(self):
+        l1, _ = v2_status_segments(
+            prog(total=10, done=3), state_text="断点：已完成 3/6 帧",
+            queue_pos_text="队列第 1/3 项", now=1700000000)
+        self.assertEqual(self._emph(l1), ["剩余 7 帧"])
+        self.assertIn("断点：已完成 3/6 帧", [t for t, _ in l1])
+        self.assertIn("队列第 1/3 项", [t for t, _ in l1])
+
+    def test_finished_has_no_remaining(self):
+        l1, _ = v2_status_segments(prog(total=10, done=10), now=1700000000)
+        self.assertNotIn("剩余", "".join(t for t, _ in l1))
+        self.assertEqual(self._emph(l1), [])
+
+    def test_idle(self):
+        l1, l2 = v2_status_segments(prog(), now=1700000000)
+        self.assertEqual(l1, [("就绪", False)])
+        self.assertEqual(l2, [])
+
+    def test_no_eta_no_emphasis(self):
+        _, l2 = v2_status_segments(prog(total=10, done=1, per_frame=2.0),
+                                   now=1700000000)
+        self.assertEqual(self._emph(l2), [])
+
+    def test_segments_and_lines_agree(self):
+        """两个入口必须拼出完全一样的文字（共用一个实现）。"""
+        args = (prog(total=97, done=65, elapsed=328, per_frame=0.4, eta_sec=328),)
+        l1, l2 = v2_status_segments(*args, now=1700000000)
+        t1, t2 = v2_status_lines(*args, now=1700000000)
+        self.assertEqual("".join(t for t, _ in l1), t1)
+        self.assertEqual("".join(t for t, _ in l2), t2)
 
 
 class TestPreferredHiddenOnReload(unittest.TestCase):

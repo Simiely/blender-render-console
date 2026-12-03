@@ -202,39 +202,63 @@ def fmt_secs_zh(sec):
     return "%d 秒" % sec
 
 
-def v2_status_lines(p, state_text="", queue_pos_text="", now=None):
-    """v2 操作条右侧两行文案 → `(行1, 行2)`。**纯拼装，不碰任何控件。**
+SEP = "　·　"      # 片段之间的分隔（全角空格夹中点，视觉上不挤）
 
-    行1：帧数 / 剩余 / 断点 / 队列位置
-    行2：已用 → 单帧 → 速度 → 还剩 → 预计完成（这一行是"现在几点能好"）
 
-    为什么单独抽出来：P-16 的心跳假死修好后，"文案拼装"仍是每次心跳都跑的
-    高频路径，且出过「帧数分母不对 / 断点文案骗人」这类问题。放到这里可以用
-    单测钉住每种状态，而不用起 Tk。（`now` 仅测试注入，生产不传。）
+def v2_status_segments(p, state_text="", queue_pos_text="", now=None):
+    """v2 操作条两行 → **片段列表** `(行1, 行2)`，供界面分色渲染。
+
+    每个片段是 `(text, emphasized)`。强调的只有三个"人真正关心的数字"：
+    「剩余 N 帧」「还剩 X」「预计 HH:MM 完成」——其余（帧数、已用、单帧、速度、
+    断点、队列位置）保持弱化，避免整行都在喊、结果什么都没突出。
+
+    纯逻辑、不碰控件：界面按片段建 Label，测试直接断言"哪几段该突出"。
     """
     now = time.time() if now is None else now
+    line1 = []
+    line2 = []
 
-    # ---- 行1 ----
-    l1 = []
+    def add(line, text, emph=False):
+        if text:
+            line.append((text, emph))
+
+    # ---- 行1：帧数 / 剩余 / 断点 / 队列位置 ----
     if p.total:
-        l1.append("帧 %d / %d" % (p.done, p.total))
+        add(line1, "帧 %d / %d" % (p.done, p.total))
         rem = p.total - p.done
         if rem > 0:
-            l1.append("剩余 %d 帧" % rem)
+            add(line1, SEP)
+            add(line1, "剩余 %d 帧" % rem, True)
     if state_text:
-        l1.append(state_text)
+        add(line1, SEP)
+        add(line1, state_text)
     if queue_pos_text:
-        l1.append(queue_pos_text)
-    line1 = "　·　".join(l1) or "就绪"
+        add(line1, SEP)
+        add(line1, queue_pos_text)
+    if not line1:
+        add(line1, "就绪")
 
-    # ---- 行2 ----
-    ts = []
+    # ---- 行2：已用 / 单帧 / 速度 / 还剩 / 预计完成 ----
     if p.elapsed:
-        ts.append("已用 " + fmt_secs_zh(p.elapsed))
+        add(line2, "已用 " + fmt_secs_zh(p.elapsed))
     if p.per_frame:
-        ts.append("单帧 %.1f 秒" % p.per_frame)
-        ts.append("速度 %d 帧/分" % max(1, int(60.0 / max(p.per_frame, 0.01))))
+        add(line2, SEP)
+        add(line2, "单帧 %.1f 秒" % p.per_frame)
+        add(line2, SEP)
+        add(line2, "速度 %d 帧/分" % max(1, int(60.0 / max(p.per_frame, 0.01))))
     if p.eta_sec:
-        ts.append("还剩 " + fmt_secs_zh(p.eta_sec))
-        ts.append("预计 %s 完成" % fmt_clock(now + p.eta_sec))
-    return line1, "　·　".join(ts)
+        add(line2, SEP)
+        add(line2, "还剩 " + fmt_secs_zh(p.eta_sec), True)
+        add(line2, SEP)
+        add(line2, "预计 %s 完成" % fmt_clock(now + p.eta_sec), True)
+    return line1, line2
+
+
+def v2_status_lines(p, state_text="", queue_pos_text="", now=None):
+    """同样的内容拼成纯文本 `(行1, 行2)`（CLI/日志/测试用）。
+
+    与 `v2_status_segments()` 共用同一份拼装逻辑 —— 两份各写一遍一定会漂
+    （曾经 status_text 与 v2 两行就漂过一次）。
+    """
+    line1, line2 = v2_status_segments(p, state_text, queue_pos_text, now)
+    return ("".join(t for t, _ in line1), "".join(t for t, _ in line2))

@@ -24,6 +24,10 @@ ACCENT_STRONG = "#ffa6a6"
 ACCENT_SOFT = "#3a2a2a"        # rgba(255,146,146,.14) 落在面板底上的近似实色
 ON_ACCENT = "#2d1a1a"          # 主色按钮上的文字（深棕比白字更清楚）
 BRIGHT = "#e8e8e8"             # 标题/队列名用的亮字
+# 操作条右侧状态栏：普通片段小而灰，强调片段大一号加粗 —— 只有
+# 「剩余 N 帧 / 还剩 X / 预计 HH:MM」用强调，其余保持弱化。
+FONT_STATUS = ("Microsoft YaHei UI", 8)
+FONT_STATUS_EMPH = ("Microsoft YaHei UI", 9, "bold")
 NAV_BG = "#202024"             # 左栏 / 标题栏底色
 LOG_PANEL_BG = "#1c1c1f"       # 日志区底色
 FOOT_BG = "#1d1d20"            # 底部说明条底色
