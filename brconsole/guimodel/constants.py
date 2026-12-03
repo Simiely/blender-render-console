@@ -50,6 +50,15 @@ ENGINES = [("保持工程设置（用 .blend 里的）", KEEP), ("Cycles", "CYCL
            ("EEVEE", "BLENDER_EEVEE"), ("Workbench", "BLENDER_WORKBENCH")]
 DEVICES = [("保持工程设置", KEEP), ("CPU", "CPU"), ("CUDA", "CUDA"),
            ("OptiX", "OPTIX"), ("HIP", "HIP"), ("oneAPI", "ONEAPI")]
+
+# ---------------- 降噪（仅 Cycles 有效） ----------------
+# 值用 "ON"/"OFF" 而不是 True/False：它要能表示**三态**（保持工程设置），
+# 而下拉框里"保持"就是 KEEP（空串）。真正的布尔值在 `FormModel.to_config()` 里转换。
+DENOISE_CHOICES = [("保持工程设置", KEEP), ("开启", "ON"), ("关闭", "OFF")]
+# OptiX 需要 NVIDIA 卡；OpenImageDenoise 走 CPU（慢一点但通用）。
+# 只给这两项：Blender 的 denoiser 枚举实际就这两个（旧版还叫 OPENIMAGEDENOISE）。
+DENOISERS = [("保持工程设置", KEEP), ("OptiX（GPU 最快）", "OPTIX"),
+             ("OpenImageDenoise（通用）", "OPENIMAGEDENOISE")]
 # ---------------- 输出格式与图片位数 ----------------
 #
 # 表结构：`(identifier, 可用位数, 推荐默认位数, 扩展名)`，**一张表撑起下拉、校验、

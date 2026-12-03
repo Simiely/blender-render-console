@@ -55,6 +55,10 @@ def build_parser():
     p.add_argument("-E", "--engine", help="引擎：CYCLES / BLENDER_EEVEE / BLENDER_WORKBENCH")
     p.add_argument("--samples", type=int, help="采样数（Cycles 渲染采样 / EEVEE TAA）")
     p.add_argument("--device", help="Cycles 设备：CPU / CUDA / OPTIX / HIP / ONEAPI")
+    p.add_argument("--denoise", choices=("on", "off"),
+                   help="降噪开关（仅 Cycles）：on=强制开 / off=强制关；不给=保持工程设置")
+    p.add_argument("--denoiser", choices=("OPTIX", "OPENIMAGEDENOISE"),
+                   help="降噪器：OPTIX（需 N 卡）/ OPENIMAGEDENOISE（通用）")
     p.add_argument("--res", help="分辨率，如 1920x1080")
     p.add_argument("--pct", type=int, help="分辨率百分比，如 50")
     p.add_argument("--format", dest="file_format", help="输出格式：PNG / JPEG / OPEN_EXR ...")
@@ -266,6 +270,8 @@ def main(argv=None):
     cfg = JobConfig(
         blend=blend, frames=frames, output_template=out, engine=args.engine,
         samples=args.samples, device=args.device, resolution=resolution,
+        denoise=(None if not args.denoise else args.denoise == "on"),
+        denoiser=args.denoiser,
         resolution_percentage=args.pct, file_format=args.file_format,
         color_depth=args.color_depth,
         scene=args.scene,

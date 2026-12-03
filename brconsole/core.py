@@ -230,7 +230,7 @@ def complete_output_template(path, blend=""):
 # 漏了的话开机续跑重建出来的任务会缺这一项、静默按默认值跑（最难查的那种 bug）。
 JOB_CONFIG_FIELDS = (
     "blend", "frames", "output_template", "engine", "samples", "device", "scene",
-    "hidden_collections",
+    "hidden_collections", "denoise", "denoiser",
     "resolution", "resolution_percentage", "file_format", "color_depth",
     "state_path", "log_path",
     "max_restarts", "max_frame_attempts", "extra_args", "resume", "restart_delay",
@@ -246,7 +246,7 @@ class JobConfig(object):
                  file_format=None, color_depth=None, state_path=None, log_path=None,
                  max_restarts=5, max_frame_attempts=3, extra_args=(),
                  resume=True, restart_delay=2.0, max_no_progress_rounds=3, scene=None,
-                 hidden_collections=()):
+                 hidden_collections=(), denoise=None, denoiser=None):
         self.blend = os.path.abspath(blend)
         self.frames = [int(f) for f in frames]
         # 绝对化：见 normalise_output_template 的说明（开机自启时工作目录会变）。
@@ -255,6 +255,10 @@ class JobConfig(object):
         self.engine = engine
         self.samples = samples
         self.device = device
+        # 降噪：None = 不碰工程设置；True/False = 强制开/关（仅 Cycles 生效）。
+        # `denoiser` 只在开启时有意义：None=保持，"OPTIX"/"OPENIMAGEDENOISE"。
+        self.denoise = denoise
+        self.denoiser = denoiser
         # 场景名；None/空 = 用工程里激活的那个（= Blender 打开工程时默认显示的场景）
         self.scene = (scene or "").strip() or None
         # 渲染时要隐藏的集合名列表（只内存生效，绝不改 .blend）。
@@ -338,7 +342,9 @@ class JobConfig(object):
             restart_delay=d.get("restart_delay", 2.0),
             max_no_progress_rounds=d.get("max_no_progress_rounds", 3),
             scene=d.get("scene"),
-            hidden_collections=d.get("hidden_collections") or ())
+            hidden_collections=d.get("hidden_collections") or (),
+            denoise=d.get("denoise"),
+            denoiser=d.get("denoiser"))
 
 
 def default_cmd_factory(blender_exe, blend, driver_path, job_json, extra_args=()):

@@ -6,7 +6,7 @@
 """
 
 from ..eta import fmt_duration
-from .constants import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP)
+from .constants import AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP
 
 
 def outcome_reason(kind, ev):

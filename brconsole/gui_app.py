@@ -32,7 +32,8 @@ from . import __version__
 from .layout import FROZEN_SUBDIR
 from .core import JobConfig, RenderJob
 from .guimodel import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP,
-                       DEFAULT_RETRY, DEPTH_KEEP_LABEL, DEVICES, ENGINES, FORMATS,
+                       DEFAULT_RETRY, DENOISE_CHOICES, DENOISERS, DEPTH_KEEP_LABEL,
+                       DEVICES, ENGINES, FORMATS,
                        QUEUE_FINISH, QUEUE_STOP, RETRY_CHOICES,
                        SCENE_NEED_READ_LABEL,
                        checks_from_hidden, hidden_from_checks,
@@ -230,6 +231,9 @@ class App(object):
         self.v_engine = tk.StringVar(value=ENGINES[0][1])
         self.v_samples = tk.StringVar()
         self.v_device = tk.StringVar(value=DEVICES[0][1])
+        # 降噪：三态（保持/开启/关闭）。默认"保持工程设置"——不动用户 .blend 里的选择。
+        self.v_denoise = tk.StringVar(value=DENOISE_CHOICES[0][1])
+        self.v_denoiser = tk.StringVar(value=DENOISERS[0][1])
         self.v_w = tk.StringVar()
         self.v_h = tk.StringVar()
         self.v_pct = tk.StringVar()
@@ -511,6 +515,7 @@ class App(object):
         self._set_segments(segs)
         for key, var in (("engine", self.v_engine),
                          ("samples", self.v_samples), ("device", self.v_device),
+                         ("denoise", self.v_denoise), ("denoiser", self.v_denoiser),
                          ("width", self.v_w), ("height", self.v_h),
                          ("pct", self.v_pct),
                          ("output", self.v_output)):
@@ -1015,6 +1020,8 @@ class App(object):
         self.v_engine.set(fm.engine)
         self.v_samples.set(fm.samples)
         self.v_device.set(fm.device)
+        self.v_denoise.set(fm.denoise or DENOISE_CHOICES[0][1])
+        self.v_denoiser.set(fm.denoiser or DENOISERS[0][1])
         self.v_w.set(fm.width)
         self.v_h.set(fm.height)
         self.v_pct.set(fm.pct)
@@ -1109,6 +1116,8 @@ class App(object):
         self.form.engine = self.v_engine.get()
         self.form.samples = self.v_samples.get()
         self.form.device = self.v_device.get()
+        self.form.denoise = self.v_denoise.get()
+        self.form.denoiser = self.v_denoiser.get()
         self.form.width = self.v_w.get()
         self.form.height = self.v_h.get()
         self.form.pct = self.v_pct.get()

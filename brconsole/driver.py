@@ -240,6 +240,30 @@ def apply_overrides(sc):
         except Exception as e:
             warn("设置采样失败：%r" % (e,))
 
+    # ---- 降噪（仅 Cycles 有降噪器；EEVEE 走 TAA，忽略并说明）----
+    denoise = job.get("denoise")
+    if denoise is not None:
+        if sc.render.engine != "CYCLES":
+            if denoise:
+                warn("降噪只对 Cycles 有效，当前引擎忽略此设置")
+        else:
+            try:
+                sc.cycles.use_denoising = bool(denoise)
+                # 旧版把开关也放在 view_layer 上；一并设上，避免"scene 开了但层没开"
+                try:
+                    for vl in sc.view_layers:
+                        if hasattr(vl, "cycles"):
+                            vl.cycles.use_denoising = bool(denoise)
+                except Exception:
+                    pass
+                denoiser = job.get("denoiser")
+                if denoise and denoiser:
+                    sc.cycles.denoiser = str(denoiser)
+                emit("denoise_set", enabled=bool(denoise),
+                     denoiser=(str(denoiser) if (denoise and denoiser) else None))
+            except Exception as e:
+                warn("设置降噪失败：%r" % (e,))
+
     # ---- 分辨率 ----
     res = job.get("resolution")
     if res:

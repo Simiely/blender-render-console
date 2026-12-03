@@ -2,6 +2,33 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.18.0] - 2026-12-03
+
+**降噪（Denoise）**：读配置时读出 .blend 里的降噪设置，并可覆盖。
+
+### 新增
+
+- **界面**：详情区新增「降噪」行 —— 三态开关（保持工程设置 / 开启 / 关闭）+
+  降噪器（保持 / OptiX（GPU 最快）/ OpenImageDenoise（通用））。
+  选「关闭」时降噪器下拉自动禁用（不是清空，避免丢用户已选项）。
+- **读配置**：`inspect` 的 SCRIPT 读出 `use_denoising` / `denoiser`（逐项 try，
+  不同 Blender 版本属性名有差异），摘要里显示「降噪 开（OPTIX）」。
+- **渲染端**：`driver.py` 应用 `cycles.use_denoising` + `cycles.denoiser`，
+  并同步所有 view_layer（旧版把开关也放在层上）；非 Cycles 引擎明确警告后忽略。
+- **CLI**：`--denoise on|off`、`--denoiser OPTIX|OPENIMAGEDENOISE`。
+- **配置**：`JobConfig.denoise/denoiser`，进 `JOB_CONFIG_FIELDS` 与 `from_dict`。
+
+### 说明
+
+- 降噪**只对 Cycles 有效**（EEVEE 走 TAA，没有降噪器）；界面已标注。
+- OptiX 降噪器需要 NVIDIA 显卡；OpenImageDenoise 走 CPU（慢一些但通用）。
+- 降噪**不进任务签名**：与「采样」同级别 —— 改它不会让断点失效（既有行为一致）。
+
+### 验证
+
+**569 条单测**（新增 17 条 `test_denoise.py`：表单三态/关闭清降噪器/存档往返/
+老存档兼容/读取回填/EEVEE 不污染/摘要措辞）、pyflakes 干净、打包自检通过。
+
 ## [0.17.0] - 2026-12-03
 
 **P1-4 读配置缓存**：同一工程第二次读从"起一次无头 Blender（2~60 秒）"变成秒回。

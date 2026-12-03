@@ -14,9 +14,10 @@ import tkinter as tk
 from tkinter import ttk
 
 from . import theme
-from .guimodel import (AFTERMATH_LABELS, DEFAULT_RETRY, DEVICES, ENGINES, FORMATS,
-                       RETRY_CHOICES, SCENE_NEED_READ_LABEL, depth_choices,
-                       format_label, retry_note)
+from .guimodel import (AFTERMATH_LABELS, DEFAULT_RETRY, DENOISE_CHOICES, DENOISERS,
+                       DEVICES, ENGINES, FORMATS, RETRY_CHOICES,
+                       SCENE_NEED_READ_LABEL, depth_choices, format_label,
+                       retry_note)
 
 # ---------------- 尺寸（与设计稿一一对应） ----------------
 WIN_W, WIN_H = 1100, 900
@@ -206,7 +207,7 @@ def _build_detail(app, parent):
     #    控件区挤到 470px，右侧内容被截断）。只给控件列 weight。
     parent.columnconfigure(0, minsize=LAB_W)
     parent.columnconfigure(1, weight=1)
-    parent.rowconfigure(8, weight=1)
+    parent.rowconfigure(9, weight=1)
 
     # ---- 标题行：文件名 / 读取状态 / 读取按钮 ----
     head = ttk.Frame(parent)
@@ -263,7 +264,7 @@ def _build_detail(app, parent):
     ttk.Label(b, text="%").pack(side="left", padx=(3, 0))
 
     # ---- 4 格式 / 位数 ----
-    b = _row(4, "格式 / 位数")
+    b = _row(5, "格式 / 位数")
     app.cmb_format = ttk.Combobox(b, textvariable=app.v_format, width=24,
                                   state="readonly",
                                   values=[format_label(s[0]) for s in FORMATS])
@@ -274,8 +275,26 @@ def _build_detail(app, parent):
                                  values=depth_choices(FORMATS[0][0]))
     app.cmb_depth.pack(side="left")
 
+    # ---- 4 降噪（仅 Cycles）----
+    b = _row(4, "降噪")
+    ttk.Combobox(b, textvariable=app.v_denoise, width=13, state="readonly",
+                 values=[v for _, v in DENOISE_CHOICES]).pack(side="left")
+    app.cmb_denoiser = ttk.Combobox(b, textvariable=app.v_denoiser, width=22,
+                                    state="readonly",
+                                    values=[v for _, v in DENOISERS])
+    app.cmb_denoiser.pack(side="left", padx=(8, 0))
+    ttk.Label(b, text="仅 Cycles 有效；OptiX 需 N 卡",
+              style="Muted.TLabel").pack(side="left", padx=(8, 0))
+
+    def _sync_denoiser(*_a):
+        # 明确"关闭"时降噪器没有意义 —— 禁用而不是清空（清空会丢用户已选项）
+        app.cmb_denoiser.configure(
+            state="disabled" if app.v_denoise.get() == "OFF" else "readonly")
+    app.v_denoise.trace_add("write", _sync_denoiser)
+    _sync_denoiser()
+
     # ---- 5 集合显示 ----
-    b = _row(5, "集合显示")
+    b = _row(6, "集合显示")
     app.collections_box = ttk.Frame(b)
     app.collections_box.pack(fill="x")
     app.collections_hint = ttk.Label(
@@ -286,7 +305,7 @@ def _build_detail(app, parent):
 
     # ---- 6 帧范围（可向下增长，所以放在输出目录上方）----
     segrow = ttk.Frame(parent)
-    segrow.grid(row=6, column=0, columnspan=2, sticky="ew", padx=(12, 12), pady=5)
+    segrow.grid(row=7, column=0, columnspan=2, sticky="ew", padx=(12, 12), pady=5)
     segrow.columnconfigure(0, minsize=LAB_W)
     segrow.columnconfigure(1, weight=1)
     ttk.Label(segrow, text="帧范围").grid(row=0, column=0, sticky="nw", padx=(0, 0))
@@ -309,7 +328,7 @@ def _build_detail(app, parent):
     app.lbl_frames.grid(row=2, column=0, sticky="w", pady=(3, 0))
 
     # ---- 7 输出目录 ----
-    b = _row(7, "输出目录")
+    b = _row(8, "输出目录")
     app.ent_output = ttk.Entry(b, textvariable=app.v_output)
     app.ent_output.pack(side="left", fill="x", expand=True)
     app.btn_pick_output = ttk.Button(b, text="选择", width=8)
@@ -317,11 +336,11 @@ def _build_detail(app, parent):
 
     # ---- 空白：把运行方式推到底 ----
     spacer = tk.Frame(parent, bg=theme.PANEL)
-    spacer.grid(row=8, column=0, columnspan=2, sticky="nsew")
+    spacer.grid(row=9, column=0, columnspan=2, sticky="nsew")
 
     # ---- 8 运行方式（弱化：灰色小字、不参与标签栅格）----
     foot = tk.Frame(parent, bg=theme.PANEL)
-    foot.grid(row=9, column=0, columnspan=2, sticky="ew", padx=12, pady=(4, 8))
+    foot.grid(row=10, column=0, columnspan=2, sticky="ew", padx=12, pady=(4, 8))
 
     tk.Frame(foot, bg=theme.BORDER, height=1).pack(fill="x", pady=(0, 6))
 

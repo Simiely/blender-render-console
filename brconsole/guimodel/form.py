@@ -9,8 +9,8 @@ import os
 
 from ..core import UNLIMITED, complete_output_template, parse_restart_limit
 from .constants import (DEFAULT_NO_PROGRESS, DEFAULT_RETRY, DEFAULT_SEGMENT_END,
-                        DEFAULT_SEGMENT_START, DEPTH_KEEP_LABEL, DEVICES, ENGINES,
-                        FORMAT_KEEP_LABEL, FORMATS, KNOWN_EXT_ALIASES, KEEP,
+                        DEFAULT_SEGMENT_START, DENOISERS, DEPTH_KEEP_LABEL, DEVICES,
+                        ENGINES, FORMAT_KEEP_LABEL, FORMATS, KNOWN_EXT_ALIASES, KEEP,
                         RETRY_UNLIMITED_LABEL, SCENE_DEFAULT_LABEL,
                         SCENE_PLACEHOLDERS)
 from .frames import (frames_to_segments, new_segment, normalise_segment,
@@ -225,6 +225,16 @@ def fields_from_detail(detail, blend=""):
         cdt = (detail.get("compute_device_type") or "").upper()
         if cdt in [v for _, v in DEVICES]:
             out["device"] = cdt
+    # 降噪：读到就显示实际值（与 samples 同一套语义 —— 界面看得见，不改就原样传回）。
+    # EEVEE 的 detail 里没有这两个键，所以不会把 Cycles 的降噪设置带到 EEVEE 上。
+    if detail.get("use_denoising") is not None:
+        out["denoise"] = "ON" if detail["use_denoising"] else "OFF"
+    _dn = (detail.get("denoiser") or "").upper()
+    # 必须是**具体**降噪器：空串等于下拉里的「保持工程设置」，写进去会让
+    # "读到了值"和"没读到的字段"混为一谈（EEVEE 也会因此多出一条空字段）
+    if _dn and _dn in [v for _, v in DENOISERS]:
+        out["denoiser"] = _dn
+
     res = detail.get("resolution") or []
     if len(res) == 2:
         out["width"] = str(res[0])
@@ -265,6 +275,10 @@ class FormModel(object):
         self.engine = kw.get("engine", KEEP)
         self.samples = kw.get("samples", "")
         self.device = kw.get("device", KEEP)
+        #: 降噪三态：KEEP(空)=保持工程设置 / "ON" / "OFF"（仅 Cycles 有效）
+        self.denoise = kw.get("denoise", KEEP)
+        #: 降噪器：KEEP(空)=保持 / "OPTIX" / "OPENIMAGEDENOISE"；关闭降噪时无意义
+        self.denoiser = kw.get("denoiser", KEEP)
         self.width = kw.get("width", "")
         self.height = kw.get("height", "")
         self.pct = kw.get("pct", "")
@@ -322,6 +336,9 @@ class FormModel(object):
             engine=d.get("engine") or KEEP,
             samples="" if d.get("samples") is None else str(d["samples"]),
             device=d.get("device") or KEEP,
+            denoise=("ON" if d.get("denoise") is True
+                     else ("OFF" if d.get("denoise") is False else KEEP)),
+            denoiser=d.get("denoiser") or KEEP,
             width=str(res[0]) if len(res) == 2 else "",
             height=str(res[1]) if len(res) == 2 else "",
             pct=("" if d.get("resolution_percentage") is None
@@ -407,10 +424,16 @@ class FormModel(object):
 
         max_restarts, attempts, no_progress = retry_plan(self.retry)
 
+        # 降噪三态 → 布尔/None。关闭时把降噪器一并清掉：
+        # 留着一个"选了 OptiX 但已关闭"的组合，下次回填会显示成自相矛盾的状态。
+        denoise = {"ON": True, "OFF": False}.get(self.denoise, None)
+        denoiser = (self.denoiser or None) if denoise is not False else None
+
         cfg = JobConfig(
             blend=blend, frames=frames, output_template=output,
             engine=self.engine or None, samples=samples,
             device=self.device or None, resolution=resolution,
+            denoise=denoise, denoiser=denoiser,
             resolution_percentage=pct, file_format=fmt or None,
             color_depth=depth or None,
             scene=scene_to_config(self.scene),

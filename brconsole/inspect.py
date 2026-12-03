@@ -90,6 +90,16 @@ def detail_of(sc):
             d["compute_device_type"] = prefs.compute_device_type
         except Exception:
             pass
+        # 降噪：不同 Blender 版本属性名/枚举值有差异，逐项 try ——
+        # 读不到就不放进结果（宁可不填，也别写一个错值进表单）
+        try:
+            d["use_denoising"] = bool(sc.cycles.use_denoising)
+        except Exception:
+            pass
+        try:
+            d["denoiser"] = str(sc.cycles.denoiser)
+        except Exception:
+            pass
     return d
 
 try:
@@ -309,12 +319,19 @@ def summarize(info):
     scene_txt = str(info.get("scene"))
     if len(names) > 1:
         scene_txt += "（工程共 %d 个场景）" % len(names)
-    return ("工程 %s · 场景 %s · 引擎 %s · %sx%s@%s%% · 采样 %s · 帧 %s-%s/%s · 输出 %s"
+    text = ("工程 %s · 场景 %s · 引擎 %s · %sx%s@%s%% · 采样 %s · 帧 %s-%s/%s · 输出 %s"
             % (os.path.basename(info.get("blend", "")), scene_txt,
                info.get("engine"), res[0], res[1], info.get("resolution_percentage"),
                "-" if info.get("samples") is None else info.get("samples"),
                info.get("frame_start"), info.get("frame_end"),
                info.get("frame_step"), info.get("output_path")))
+    # 降噪只有 Cycles 读得到；没有这个键就不提（EEVEE/Workbench 不该显示"降噪 None"）
+    dn = info.get("use_denoising")
+    if dn is not None:
+        text += " · 降噪 %s" % ("开" if dn else "关")
+        if dn and info.get("denoiser"):
+            text += "（%s）" % info["denoiser"]
+    return text
 
 
 def scene_names(info):
