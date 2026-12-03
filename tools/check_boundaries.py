@@ -33,6 +33,9 @@ import arch_metrics as am                                            # noqa: E40
 # 允许碰 tkinter 的文件（界面层）。登记表，不是架构约束。
 # min_gui.py：独立的最简测试界面入口，与 main.py 同为组合根，自带 Tk。
 UI_FILES = {"brconsole/gui.py", "brconsole/theme.py", "brconsole/uikit.py",
+            # v2 界面与其业务宿主：两文件共用一批业务方法、都直接操作 Tk 控件。
+            # 与旧界面 gui/ 包并列，同为界面层（见 docs/walkthrough/report-r2.md）。
+            "brconsole/gui_legacy.py", "brconsole/ui_v2.py",
             "min_gui.py",
             "brconsole/ui_project.py",
             "brconsole/ui_frames.py", "brconsole/ui_render.py",
@@ -50,6 +53,7 @@ UI_FILES = {"brconsole/gui.py", "brconsole/theme.py", "brconsole/uikit.py",
             "brconsole/gui/aftermath_controller.py",
             "brconsole/gui/refresh_controller.py"}
 UI_MODULES = {"brconsole/gui", "brconsole/theme", "brconsole/uikit",
+              "brconsole/gui_legacy", "brconsole/ui_v2",
               "brconsole/ui_project",
               "brconsole/ui_frames", "brconsole/ui_render",
               "brconsole/ui_overview",

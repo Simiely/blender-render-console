@@ -32,6 +32,7 @@ related: []
 | 页面 | status | owner | tier | source |
 |---|---|---|---|---|
 | [33 条链路走查报告（第 1 轮）](../walkthrough/report-r1.md) | resolved | @simiely | normal | `docs/walkthrough/report-r1.md` |
+| [UI v2 真机走查报告（第 2 轮）](../walkthrough/report-r2.md) | resolved | @simiely | normal | `docs/walkthrough/report-r2.md` |
 
 ## 全部页面
 
@@ -40,5 +41,6 @@ related: []
 | `docs.index` | [文档索引](../index.md) | reference | index | active |
 | `docs.walkthrough.capabilities` | [能力清单（走查步骤 1 产出）](../walkthrough/capabilities.md) | reference | note | active |
 | `docs.walkthrough.report-r1` | [33 条链路走查报告（第 1 轮）](../walkthrough/report-r1.md) | reference | report | resolved |
+| `docs.walkthrough.report-r2` | [UI v2 真机走查报告（第 2 轮）](../walkthrough/report-r2.md) | reference | report | resolved |
 | `docs.walkthrough.scenarios` | [走查素材剧本 + 覆盖矩阵（走查步骤 2 产出）](../walkthrough/scenarios.md) | reference | note | active |
 | `docs.walkthrough.ui-contract` | [UI 契约与重做指南](../walkthrough/ui-contract.md) | reference | note | active |

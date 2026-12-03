@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>blender-render-console · UI 设计稿 v9</title>
+<style>
+  :root{
+    --bg:#171719; --panel:#252526; --panel2:#2b2b30; --field:#34343a;
+    --border:#3c3c3c; --border2:#565660;
+    --fg:#e8e8e8; --muted:#9aa0a6; --dim:#6e6e6e;
+    --accent:#ff9292; --on-accent:#2d1a1a;
+    --ok:#7ec699; --warn:#e5c07b; --err:#e06c75;
+    --sel:#3a2f32;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:#0f0f10;
+    font-family:'Microsoft YaHei UI','Microsoft YaHei',sans-serif;}
+  body{padding:24px;display:flex;justify-content:center;}
+
+  .win{width:1100px;height:900px;background:var(--bg);border:1px solid #000;
+    display:flex;flex-direction:column;font-size:12px;color:var(--fg);}
+  .titlebar{height:30px;flex:0 0 30px;background:#1d1d1f;border-bottom:1px solid #000;
+    display:flex;align-items:center;padding:0 12px;color:#b9b9bd;font-size:12px;}
+  .titlebar b{color:#e8e8e8;font-weight:400;}
+  .body{flex:1;display:flex;flex-direction:column;padding:8px;gap:4px;min-height:0;}
+
+  fieldset{border:1px solid var(--border);margin:0;padding:8px 12px 10px;
+    display:flex;flex-direction:column;min-height:0;}
+  legend{padding:0 6px;margin-left:4px;color:#c9c9ce;font-size:12px;}
+
+  .row{display:flex;align-items:center;gap:6px;height:36px;flex:0 0 36px;}
+  .lab{flex:0 0 88px;}
+  .hint{color:var(--muted);font-size:11px;}
+  .sm{font-size:10px;}
+
+  input,select{height:24px;background:var(--field);border:1px solid var(--border);
+    color:var(--fg);font-size:12px;padding:0 6px;font-family:inherit;outline:none;}
+  input:focus,select:focus{border-color:var(--accent);}
+  select{appearance:none;padding-right:18px;
+    background-image:linear-gradient(45deg,transparent 50%,#9aa0a6 50%),
+                     linear-gradient(135deg,#9aa0a6 50%,transparent 50%);
+    background-position:calc(100% - 11px) 10px,calc(100% - 7px) 10px;
+    background-size:4px 4px,4px 4px;background-repeat:no-repeat;}
+
+  button{height:24px;background:var(--panel2);border:1px solid var(--border2);
+    color:var(--fg);font-size:12px;padding:0 10px;font-family:inherit;white-space:nowrap;}
+  button.primary{background:var(--accent);border-color:var(--accent);
+    color:var(--on-accent);font-weight:600;}
+  button:disabled{color:var(--dim);background:#242427;border-color:#333;}
+  button.mini{height:22px;padding:0 7px;font-size:11px;}
+  button.link{background:none;border:none;color:var(--muted);font-size:11px;padding:0 4px;height:18px;}
+  button.link:hover{color:var(--fg);}
+
+  .chk{display:inline-flex;align-items:center;gap:5px;}
+  .chk i{width:13px;height:13px;border:1px solid var(--border2);background:var(--field);
+    display:inline-block;position:relative;flex:0 0 13px;}
+  .chk i.on{background:var(--accent);border-color:var(--accent);}
+  .chk i.on:after{content:'';position:absolute;left:3px;top:0;width:4px;height:8px;
+    border:solid var(--on-accent);border-width:0 2px 2px 0;transform:rotate(40deg);}
+
+  .upper{flex:0 0 390px;display:flex;gap:4px;min-height:0;}
+
+  .left{flex:0 0 340px;}
+  .qlist{flex:1;border:1px solid var(--border);background:#1b1b1d;
+    display:flex;flex-direction:column;overflow:hidden;min-height:0;}
+  .qhead{display:flex;height:24px;flex:0 0 24px;align-items:center;
+    padding:0 8px;color:var(--muted);font-size:11px;border-bottom:1px solid var(--border);}
+  .qhead .n{margin-left:auto;}
+  .qitem{display:flex;height:30px;flex:0 0 30px;align-items:center;gap:5px;
+    padding:0 8px;border-bottom:1px solid #262628;}
+  .qitem.sel{background:var(--sel);}
+  .qitem .idx{color:var(--dim);font-size:11px;flex:0 0 14px;}
+  .qitem.sel .idx{color:var(--accent);}
+  .qitem .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .qitem .fr{flex:0 0 auto;color:var(--muted);font-size:10px;width:52px;text-align:right;}
+  .qitem .st{flex:0 0 auto;font-size:10px;color:var(--muted);width:54px;text-align:right;}
+  .qitem .st.run{color:var(--accent);}
+  .qitem .st.done{color:var(--ok);}
+  .qitem .st.fail{color:var(--err);}
+  .qbtns{display:flex;gap:5px;margin-top:6px;}
+
+  .right{flex:1;}
+  .head{display:flex;align-items:center;gap:8px;height:26px;flex:0 0 26px;}
+  .head .fn{font-size:12px;}
+  .head .meta{font-size:11px;color:var(--muted);margin-left:auto;}
+
+  .segrow{display:flex;align-items:center;gap:4px;height:36px;flex:0 0 36px;}
+  .segtag{color:var(--muted);font-size:11px;flex:0 0 26px;}
+  .segrow input{width:58px;text-align:center;}
+  .segrow input.step{width:46px;}
+  .segrow .x{color:var(--dim);padding:0 1px;font-size:11px;}
+
+  .foot{margin-top:auto;flex:0 0 auto;}
+  .sep{height:1px;background:var(--border);margin:0 0 6px;}
+  .runline{display:flex;align-items:center;gap:6px;height:26px;color:var(--muted);font-size:11px;}
+  .runline select{height:22px;font-size:11px;}
+  .runline .right{margin-left:auto;flex:0 0 auto;}
+
+  /* 操作条：兼作状态栏 */
+  .bar{display:flex;align-items:center;gap:6px;height:42px;flex:0 0 42px;padding:0 2px;}
+  .bar .spacer{flex:1;}
+  .status2{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;
+    gap:1px;flex:0 0 auto;}
+  .status2 .l1{font-size:11px;color:var(--muted);}
+  .status2 .l2{font-size:11px;color:var(--muted);}
+  .status2 .fin{font-size:13px;color:#ffffff;font-weight:500;}
+
+  .prog{flex:1;border:1px solid var(--border);display:flex;flex-direction:column;
+    padding:8px;min-height:0;}
+  .proghead{display:flex;align-items:center;gap:10px;flex:0 0 auto;margin-bottom:7px;}
+  .track{height:8px;background:var(--field);position:relative;flex:1;}
+  .track .fill{position:absolute;left:0;top:0;bottom:0;width:73%;background:var(--accent);}
+  .pct{flex:0 0 auto;font-size:11px;}
+  .log{flex:1;background:#141416;border:1px solid var(--border);overflow:hidden;
+    font-family:Consolas,'Courier New',monospace;font-size:11px;line-height:17px;
+    padding:6px 8px;min-height:0;}
+  .log .ts{color:#6e6e6e;} .log .ok{color:var(--ok);} .log .warn{color:var(--warn);}
+  .log .nat{color:#8f9aa3;} .log .acc{color:var(--accent);}
+
+  .anno{position:absolute;font-size:10px;color:#7f8fa6;border:1px dashed #3b4a5c;
+    padding:1px 4px;pointer-events:none;opacity:0;transition:opacity .15s;z-index:2;}
+  body.show-anno .anno{opacity:1;}
+  .toggles{position:fixed;left:16px;top:16px;}
+  .toggles button{background:#242427;border:1px solid #3c3c3c;color:#c9c9ce;}
+</style>
+</head>
+<body>
+
+<div class="toggles">
+  <button onclick="document.body.classList.toggle('show-anno')">尺寸标注</button>
+</div>
+
+<div class="win">
+  <div class="titlebar"><b>blender-render-console 0.12.0</b>&nbsp;· 无头渲染控制台</div>
+
+  <div class="body">
+
+    <div class="upper">
+
+      <!-- 队列 -->
+      <fieldset class="left">
+        <legend>渲染队列</legend>
+        <div class="qlist">
+          <div class="qhead"><span>工程</span><span class="n">3 项 · 共 600 帧</span></div>
+          <div class="qitem sel">
+            <span class="idx">▶</span><span class="nm">261201_particle_fixed</span>
+            <span class="fr">240 帧</span><span class="st run">渲染中</span>
+          </div>
+          <div class="qitem">
+            <span class="idx">2</span><span class="nm">261202_fluid_test</span>
+            <span class="fr">120 帧</span><span class="st">待跑</span>
+          </div>
+          <div class="qitem">
+            <span class="idx">3</span><span class="nm">261203_closeup</span>
+            <span class="fr">240 帧</span><span class="st done">完成</span>
+          </div>
+        </div>
+        <div class="qbtns">
+          <button class="primary" style="height:26px;flex:1;">＋ 添加工程</button>
+        </div>
+        <div class="qbtns">
+          <button class="mini" style="flex:1;">复制</button>
+          <button class="mini" style="flex:1;">移除</button>
+          <button class="mini" style="flex:1;">上移</button>
+          <button class="mini" style="flex:1;">下移</button>
+        </div>
+      </fieldset>
+
+      <!-- 详情 -->
+      <fieldset class="right">
+        <legend>当前项</legend>
+
+        <div class="head">
+          <span class="fn">261201_particle_fixed.blend</span>
+          <span class="meta">已读取 · 3 个场景</span>
+          <button class="mini" style="margin-left:10px;">读取配置</button>
+        </div>
+
+        <div class="row">
+          <span class="lab">场景</span>
+          <select style="width:280px;"><option>室内场景</option></select>
+        </div>
+
+        <div class="row">
+          <span class="lab">引擎 / 采样</span>
+          <select style="width:160px;"><option>CYCLES</option></select>
+          <input style="width:60px;" value="256">
+          <span class="hint sm">留空＝保持工程设置</span>
+        </div>
+
+        <div class="row">
+          <span class="lab">设备 / 分辨率</span>
+          <select style="width:92px;"><option>OPTIX</option></select>
+          <input style="width:64px;" value="2560"><span class="hint">×</span>
+          <input style="width:64px;" value="1440">
+          <input style="width:46px;" value="100"><span class="hint">%</span>
+        </div>
+
+        <div class="row">
+          <span class="lab">格式 / 位数</span>
+          <select style="width:250px;"><option>PNG（8 位，无损）</option></select>
+          <select style="width:84px;"><option>16 位</option></select>
+        </div>
+
+        <div class="row">
+          <span class="lab">集合显示</span>
+          <span class="chk"><i class="on"></i>室内场景 (12)</span>
+          <span class="chk" style="margin-left:14px;"><i class="on"></i>泡泡系统 (4)</span>
+          <span class="chk" style="margin-left:14px;"><i class="on"></i>04_动态 (28)</span>
+          <span class="chk" style="margin-left:14px;"><i></i>参考网格 (3)</span>
+        </div>
+
+        <div class="segrow">
+          <span class="lab">帧范围</span>
+          <span class="segtag" style="flex:0 0 26px;">段 1</span>
+          <input value="1"><span class="x">–</span><input value="240">
+          <span class="x">步长</span><input class="step" value="1">
+          <button class="mini">×</button>
+          <span class="hint" style="margin-left:10px;">共 240 帧</span>
+          <button class="mini" style="margin-left:12px;">＋ 添加一段</button>
+        </div>
+
+        <div class="row">
+          <span class="lab">输出目录</span>
+          <input style="flex:1;" value="D:\work\proj\output\2026_12_03\261201_particle_fixed_####">
+          <button>选择</button>
+        </div>
+        <div class="anno" style="left:350px;top:376px;">读取工程后默认填：<br>工程目录\output\2026_12_03\工程名_####</div>
+
+        <!-- 运行方式：弱化 + 程序设置靠右 -->
+        <div class="foot">
+          <div class="sep"></div>
+          <div class="runline">
+            <span class="chk"><i class="on"></i>断点续跑</span>
+            <span style="margin-left:16px;">失败重试</span>
+            <select style="width:150px;"><option>一直重复，直到渲完</option></select>
+            <span class="sm" style="margin-left:8px;">3 轮无进展则停</span>
+            <span class="right"><button class="mini">⚙ 程序设置</button></span>
+          </div>
+          <div class="anno" style="left:350px;top:404px;">程序设置挪到这一行右侧：<br>操作条只剩 3 个动作</div>
+        </div>
+      </fieldset>
+    </div>
+
+    <!-- 操作条：3 个动作 + 右侧状态 -->
+    <div class="bar">
+      <button class="primary" style="height:26px;padding:0 14px;">▶ 开始渲染</button>
+      <button style="height:26px;" disabled>■ 停止</button>
+      <button style="height:26px;">打开输出目录</button>
+      <span class="spacer"></span>
+      <div class="status2">
+        <div class="l1">剩余 62 帧　·　已完成 178 / 240　·　队列第 1/3 项</div>
+        <div class="l2">已用 12 分 48 秒　·　单帧 4.3 秒　·　速度 14 帧/分　·　还剩 4 分 28 秒　·　<span class="fin">预计 09:18 完成</span></div>
+      </div>
+    </div>
+
+    <div class="anno" style="left:20px;top:700px;">同一天只显示 09:18<br>跨天显示 12-04 02:30</div>
+
+    <!-- 日志：只剩进度条 + 文本 -->
+    <div class="prog">
+      <div class="proghead">
+        <div class="track"><div class="fill"></div></div>
+        <span class="pct">73%</span>
+        <button class="link">清空断点</button>
+        <button class="link">清空日志</button>
+      </div>
+      <div class="log">
+<span class="ts">12-03 09:13:02</span>  <span class="acc">开始渲染：261201_particle_fixed（场景 室内场景）240 帧</span><br>
+<span class="ts">12-03 09:13:02</span>  渲染设备：OPTIX（NVIDIA GeForce RTX 4070 Ti SUPER）<br>
+<span class="ts">12-03 09:13:05</span>  <span class="nat">  | Fra:1 Mem:812MB 采样 256 | Time:00:04.28</span><br>
+<span class="ts">12-03 09:13:05</span>  <span class="ok">✓ 帧 1 完成 4.3 秒 (1/240)，剩余 239 帧</span><br>
+<span class="ts">12-03 09:13:09</span>  <span class="ok">✓ 帧 2 完成 4.3 秒 (2/240)，剩余 238 帧</span><br>
+<span class="ts">12-03 09:13:13</span>  <span class="ok">✓ 帧 3 完成 4.2 秒 (3/240)，剩余 237 帧</span><br>
+<span class="ts">12-03 09:13:21</span>  <span class="warn">⚠ 上一段采样进度已折叠 2 行（不影响渲染）</span><br>
+<span class="ts">12-03 09:13:26</span>  <span class="ok">✓ 帧 5 完成 4.3 秒 (5/240)，剩余 235 帧</span><br>
+<span class="ts">12-03 09:13:30</span>  <span class="nat">  | Fra:6 Mem:845MB 采样 256 | Time:00:04.31</span><br>
+<span class="ts">12-03 09:13:34</span>  <span class="ok">✓ 帧 6 完成 4.3 秒 (6/240)，剩余 234 帧</span><br>
+<span class="ts">12-03 09:13:38</span>  <span class="nat">  | Fra:7 Mem:851MB 采样 256 | Time:00:04.25</span><br>
+<span class="ts">12-03 09:13:42</span>  <span class="ok">✓ 帧 7 完成 4.3 秒 (7/240)，剩余 233 帧</span><br>
+<span class="ts">12-03 09:13:46</span>  <span class="nat">  | Fra:8 Mem:853MB 采样 256 | Time:00:04.30</span><br>
+<span class="ts">12-03 09:13:50</span>  <span class="ok">✓ 帧 8 完成 4.3 秒 (8/240)，剩余 232 帧</span><br>
+<span class="ts">12-03 09:13:54</span>  <span class="nat">  | Fra:9 Mem:856MB 采样 256 | Time:00:04.29</span><br>
+<span class="ts">12-03 09:13:58</span>  <span class="ok">✓ 帧 9 完成 4.3 秒 (9/240)，剩余 231 帧</span><br>
+<span class="ts">12-03 09:14:02</span>  <span class="nat">  | Fra:10 Mem:858MB 采样 256 | Time:00:04.30</span><br>
+<span class="ts">12-03 09:14:06</span>  <span class="ok">✓ 帧 10 完成 4.3 秒 (10/240)，剩余 230 帧</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>
