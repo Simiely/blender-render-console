@@ -18,8 +18,8 @@ from brconsole.guimodel import (QUEUE_FINISH, QUEUE_NEXT, QUEUE_STOP,  # noqa: E
                                 ErrorThrottle, ProgressModel,
                                 fmt_secs_zh, next_queue_action,
                                 output_paths, outputs_complete,
-                                preferred_hidden_on_reload, queue_item_status,
-                                queue_plan, state_completed,
+                                preferred_hidden_on_reload, prune_done_items,
+                                queue_item_status, queue_plan, state_completed,
                                 v2_status_lines, v2_status_segments)
 
 
@@ -294,3 +294,49 @@ class TestOutputsComplete(unittest.TestCase):
     def test_unexpandable_is_not_complete(self):
         self.assertFalse(outputs_complete("D:/o/f", [1]))
         self.assertFalse(outputs_complete("D:/o/f_####", []))
+
+
+class TestPruneDoneItems(unittest.TestCase):
+    """队列是待办清单，不是历史：渲完的项下次启动就该消失。"""
+
+    def test_removes_only_done(self):
+        items = [{"id": "a", "status": "done"},
+                 {"id": "b", "status": "pending"},
+                 {"id": "c", "status": "failed"},
+                 {"id": "d", "status": "done"}]
+        keep, removed = prune_done_items(items)
+        self.assertEqual([i["id"] for i in keep], ["b", "c"])
+        self.assertEqual(removed, 2)
+
+    def test_keeps_failed_for_retry(self):
+        """失败的必须留着 —— 用户修好参数还要接着跑。"""
+        keep, removed = prune_done_items([{"id": "x", "status": "failed"}])
+        self.assertEqual(len(keep), 1)
+        self.assertEqual(removed, 0)
+
+    def test_missing_status_counts_as_pending(self):
+        keep, _ = prune_done_items([{"id": "x"}])
+        self.assertEqual(len(keep), 1)
+
+    def test_all_done_empties_queue(self):
+        keep, removed = prune_done_items([{"id": "a", "status": "done"},
+                                          {"id": "b", "status": "done"}])
+        self.assertEqual(keep, [])
+        self.assertEqual(removed, 2)
+
+    def test_nothing_to_do(self):
+        items = [{"id": "a", "status": "pending"}]
+        keep, removed = prune_done_items(items)
+        self.assertEqual(keep, items)
+        self.assertEqual(removed, 0)
+
+    def test_empty_and_none(self):
+        self.assertEqual(prune_done_items([]), ([], 0))
+        self.assertEqual(prune_done_items(None), ([], 0))
+
+    def test_order_preserved(self):
+        items = [{"id": str(i), "status": "done" if i % 2 else "pending"}
+                 for i in range(6)]
+        keep, removed = prune_done_items(items)
+        self.assertEqual([i["id"] for i in keep], ["0", "2", "4"])
+        self.assertEqual(removed, 3)

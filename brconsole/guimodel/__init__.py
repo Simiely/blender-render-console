@@ -38,8 +38,8 @@ from .constants import (  # noqa: F401
     SCENE_PLACEHOLDERS)
 from .events import (QUEUE_FINISH, QUEUE_NEXT, QUEUE_STOP,  # noqa: F401
                      aftermath_plan, event_line, event_text, next_queue_action,
-                     outcome_reason, queue_item_status, queue_plan,
-                     settle_task_action)
+                     outcome_reason, prune_done_items, queue_item_status,
+                     queue_plan, settle_task_action)
 from .form import (FormModel, checks_from_hidden, coerce_depth,  # noqa: F401
                    default_depth_for, depth_choices, depth_value,
                    depths_for, fields_from_detail, format_ext_for,

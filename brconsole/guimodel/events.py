@@ -200,6 +200,20 @@ def queue_item_status(kind):
     return "done" if kind == "job_done" else "failed"
 
 
+def prune_done_items(items):
+    """队列是**待办清单，不是历史记录**：已完成的项不该留到下次启动。
+
+    用户直觉："渲完了就该从队列里消失"。留着的坏处很实际 —— 下次打开看到
+    一堆"完成"，既分不清哪些还要跑，也让"队列"退化成没人清理的流水账。
+
+    返回 `(保留项, 移除数量)`。**只删 done**；失败项一律保留（等着重试），
+    状态缺失按待跑处理。宁可多留一项，也不能让没跑完的任务消失。
+    """
+    src = list(items or [])
+    keep = [i for i in src if (i.get("status") or "pending") != "done"]
+    return keep, len(src) - len(keep)
+
+
 def queue_plan(items):
     """「跑队列」要跑的项：状态不是 done 的全部保留（顺序不变）。
 

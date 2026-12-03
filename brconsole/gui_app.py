@@ -45,7 +45,7 @@ from .guimodel import (AFTERMATH_NOTHING, AFTERMATH_SHUTDOWN, AFTERMATH_SLEEP,
                        aftermath_plan, event_line, fields_from_detail,
                        frames_preview, guess_state_path,
                        new_segment, next_queue_action, normalise_segment,
-                       queue_plan,
+                       prune_done_items, queue_plan,
                        preferred_hidden_on_reload, queue_item_status,
                        outputs_complete, scene_to_config, settle_task_action,
                        state_completed, state_summary, v2_status_segments)
@@ -708,8 +708,28 @@ class App(object):
                               % os.path.basename(cfg.get("blend") or ""))
             if changed:
                 self._queue_refresh()
+            # 校正完再清理：先让"状态变完成"这一步有日志，再把它移出队列
+            self._prune_done_items()
         except Exception as e:
             self._ui_error("校正队列状态", e)
+
+    def _prune_done_items(self):
+        """把已完成的项移出队列 —— 队列是待办，不是历史。
+
+        只在启动时做：本次会话里刚跑完的项仍显示「完成」（用户需要这个反馈），
+        关掉程序下次打开才消失。want 重渲就重新添加，工程和输出都还在。
+        """
+        q = queue_store.load() or {}
+        items = q.get("items") or []
+        keep, removed = prune_done_items(items)
+        if not removed:
+            return
+        # current 是索引，删项后可能越界
+        cur = min(max(int(q.get("current") or 0), 0), max(0, len(keep) - 1))
+        queue_store.save(keep, cur)
+        self._log("已从队列移除 %d 项已完成的任务（队列只保留待跑/失败的）"
+                  % removed)
+        self._queue_refresh()
 
     def queue_run(self):
         """依次跑队列里所有未完成的项；已完成的自动跳过。
