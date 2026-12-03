@@ -20,5 +20,6 @@
 ## Reports
 
 - [代码体检报告（死代码与模块化）· 第 1 轮](./docs/walkthrough/audit-deadcode-r1.md) — 全量静态审计的死代码清单、删除记录、模块化取舍与性能优化。
+- [长远优化路线图（稳定性 / 高效性）](./docs/walkthrough/optimization-roadmap.md) — 按 P0-P3 分级的优化任务清单，每条附实测证据、修法、验收与风险。
 - [33 条链路走查报告（第 1 轮）](./docs/walkthrough/report-r1.md) — 第一轮走查报告：发现、证据与修复结论。
 - [UI v2 真机走查报告（第 2 轮）](./docs/walkthrough/report-r2.md) — v2 界面真机首跑发现的问题、证据链与修复结论（P-16 ~ P-18）。

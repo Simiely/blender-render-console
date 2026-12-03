@@ -18,11 +18,12 @@ import queue
 import sys
 import threading
 import time
+import traceback
 import tkinter as tk
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
-from . import (applock, autostart, diskspace, locate, notify, power, queue_store,
-               taskstore, theme)
+from . import (applock, autostart, crashlog, diskspace, locate, notify, power,
+               queue_store, taskstore, theme)
 from . import __version__
 from .layout import FROZEN_SUBDIR
 from .core import JobConfig, RenderJob
@@ -160,6 +161,9 @@ class App(object):
         self._frame_preview = []         # 帧段列表展开后的帧号（实时回显的副产物）
 
         root.title(WINDOW_TITLE)   # 与 applock.focus_window 按标题找窗口共用同一句
+        # P0-1：tk 的按钮/下拉回调异常默认只打印到 stderr，打包成 --windowed 后
+        # stderr 无处可去 —— 用户看到的就是"点了没反应"。这里统一收进日志 + 落盘。
+        root.report_callback_exception = self._on_tk_exception
         _apply_icon(root)
         # 两列布局需要更宽：1000 宽时每列只有 480，输入框短到看不清路径。
         # 1100 是实测折中（每列 ~520）；最小 1000 保证两列都还可用。
@@ -192,6 +196,27 @@ class App(object):
         self.root.after(POLL_MS, self._poll)
 
     # ---------------- 界面搭建 ----------------
+    def _on_tk_exception(self, exc_type, exc, tb):
+        """tkinter 回调异常的统一出口（P0-1）。
+
+        默认实现是 `traceback.print_exception(...)` 到 stderr —— 打包成
+        `--windowed` 后 stderr 不存在，异常就此人间蒸发。这里改成：
+        日志面板写一行 + 落盘 crash 文件，**绝不退出**（一次误点不该关掉整个程序）。
+        """
+        text = "".join(traceback.format_exception(exc_type, exc, tb))
+        path = crashlog.record("tk-callback", text=text)
+        try:
+            self.log.add("! 界面回调异常（%s: %s）—— 程序继续运行"
+                         % (getattr(exc_type, "__name__", "?"), exc))
+            if path:
+                self.log.add("  崩溃记录：%s" % path)
+        except Exception:
+            pass
+        try:
+            traceback.print_exc()
+        except Exception:
+            pass
+
     def _build(self, root):
         """界面入口。默认走 v2（新界面），`BRC_UI_LEGACY=1` 回到两列旧界面。
 
@@ -1617,6 +1642,11 @@ class App(object):
         # 配置错误（缺 blender、场景冲突、空间不足）根本没开始新任务，
         # 却把用户刚设的关机撤掉，等于让机器白开一夜（P-W6）。
         self._cancel_pending_countdown()
+        # P0-2：默认把原生输出落一份文件。界面日志只存在内存（上限 4000 行，
+        # 超出删一半），进程退出即消失 —— 挂机几小时出问题时无从回溯。
+        # 放在输出目录的 `_logs/` 下（不与图片混在一起），按天一个文件、追加写；
+        # 跨天续跑仍写回存档里带的那个路径，保证同一任务一个文件。
+        self._ensure_log_path(cfg)
         # 存档要**赶在起线程之前**：晚一步就意味着"已经开始跑但还没存档"这段窗口里
         # 被强杀会让这次任务无从续起
         self._save_task(cfg, blender)
@@ -1653,6 +1683,22 @@ class App(object):
             self._log("集合显示：全部 %d 个集合参与渲染（未设置隐藏）"
                       % len(self._collection_vars))
         return True
+
+    def _ensure_log_path(self, cfg):
+        """给没指定日志路径的任务补一个默认落盘位置（P0-2）。
+
+        失败一律静默 —— 日志落不了盘不该拦住渲染（那才是本末倒置）。
+        """
+        if getattr(cfg, "log_path", None):
+            return
+        try:
+            out_dir = os.path.dirname(os.path.abspath(cfg.output_template))
+            log_dir = os.path.join(out_dir, "_logs")
+            os.makedirs(log_dir, exist_ok=True)
+            cfg.log_path = os.path.join(
+                log_dir, "render_%s.log" % time.strftime("%Y%m%d"))
+        except OSError:
+            cfg.log_path = None
 
     def _scene_conflict(self):
         """选了场景、但该工程里没这个名字 → 拦下来。
@@ -2039,27 +2085,42 @@ class App(object):
         dropped = self.log.dropped
         if not lines and dropped == self._dropped_shown:
             return
-        self.txt.configure(state="normal")
         # 同一批日志共用一个时间戳：原生输出爆发时一批可能几百行，
         # 每行调一次 time.strftime 是白费；同批行本来就发生在同一瞬间。
         stamp = _stamp()
+        # P1-2：先拼成一段再**一次** insert。原先是每行一次 Tcl 调用，
+        # 一批 500 行 = 500 次往返，日志爆发时足够让界面卡一下。
+        chunks = []
         # 丢过的日志必须**说出来**：静默丢日志等于静默丢证据（原生输出开满时会丢）
         if dropped > self._dropped_shown:
-            self.txt.insert("end", "[%s] （日志过快，已丢弃最早的 %d 行）\n"
-                            % (stamp, dropped - self._dropped_shown))
+            chunks.append("[%s] （日志过快，已丢弃最早的 %d 行）\n"
+                          % (stamp, dropped - self._dropped_shown))
             self._dropped_shown = dropped
-        for line in lines:
-            self.txt.insert("end", "[%s] %s\n" % (stamp, line))
-        # 别让日志无限长：超出上限就砍掉前面一半
-        n = int(self.txt.index("end-1c").split(".")[0])
-        if n > LOG_MAX_LINES:
-            self.txt.delete("1.0", "%d.0" % (n - LOG_MAX_LINES // 2))
+        if lines:
+            chunks.append("".join("[%s] %s\n" % (stamp, line) for line in lines))
+        if not chunks:
+            return
+        self.txt.configure(state="normal")
+        self.txt.insert("end", "".join(chunks))
+        # P1-3：行数检查不必每批都做（`index()` 在长文本上也有成本）。
+        # 每 10 批查一次；插入量本身就很大时立即查，避免一次性涨过头上限。
+        self._flush_count = getattr(self, "_flush_count", 0) + 1
+        if self._flush_count % 10 == 0 or len(lines) >= 200:
+            n = int(self.txt.index("end-1c").split(".")[0])
+            if n > LOG_MAX_LINES:
+                # 别让日志无限长：超出上限就砍掉前面一半
+                self.txt.delete("1.0", "%d.0" % (n - LOG_MAX_LINES // 2))
         self.txt.see("end")
         self.txt.configure(state="disabled")
 
     def _refresh(self):
         p = self.prog
-        self.pb["value"] = p.fraction * 100
+        # P2-2：进度值没变就不写控件（空闲时 80ms 一次的重绘全都不必要）。
+        # 用 0.1 的粒度比较：百分比显示本来就只有整数位有意义。
+        value = round(p.fraction * 100, 1)
+        if value != getattr(self, "_pb_value", None):
+            self._pb_value = value
+            self.pb["value"] = value
         if getattr(self, "_ui_v2", False):
             self._refresh_v2_status(p)
             return
@@ -2315,6 +2376,24 @@ def run_gui(demo=False, cmd_factory=None, preset_blend=None, autostart_mode=Fals
     # 不用锁文件 —— 残锁会把用户挡在门外。
     # `--demo`（自检）旁路：它写自己的临时目录，要能与真实例并存。
     lock = None
+    # P0-3：线程异常与未捕获异常默认也只写 stderr（打包版等于消失）。
+    # 统一落盘到程序目录的 crash-*.log，界面已建好时再往日志面板补一行。
+    _app_ref = {"app": None}
+
+    def _on_global_error(kind, exc, path):
+        app = _app_ref.get("app")
+        if app is None:
+            return
+        try:
+            app.log.add("! %s 异常（%s: %s）—— 程序继续运行"
+                        % ("线程" if kind == "thread" else "未捕获", type(exc).__name__, exc))
+            if path:
+                app.log.add("  崩溃记录：%s" % path)
+        except Exception:
+            pass
+
+    crashlog.install_global_hooks(_on_global_error)
+
     root = tk.Tk()
     try:
         # DPI 校正要在套主题**之前**：主题里的复选框指示器是图片元素，
@@ -2337,8 +2416,9 @@ def run_gui(demo=False, cmd_factory=None, preset_blend=None, autostart_mode=Fals
             root.destroy()
             return 0
     try:
-        App(root, demo=demo, cmd_factory=cmd_factory, preset_blend=preset_blend,
-            autostart_mode=autostart_mode)
+        _app_ref["app"] = App(root, demo=demo, cmd_factory=cmd_factory,
+                              preset_blend=preset_blend,
+                              autostart_mode=autostart_mode)
         root.mainloop()
     finally:
         applock.release(lock)
