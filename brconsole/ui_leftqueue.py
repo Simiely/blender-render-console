@@ -258,9 +258,6 @@ class LeftQueuePanel(tk.Frame):
                 self.on_select(index)
             self.event_generate("<<ListboxSelect>>")
 
-    def selected_index(self):
-        return self._selected
-
     # ---- 兼容旧 Listbox 的常用 API（业务层仍按原方式操作队列）----
     def delete(self, _first, _last=None):
         self._items = []

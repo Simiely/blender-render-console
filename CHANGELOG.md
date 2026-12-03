@@ -2,6 +2,35 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.13.2] - 2026-12-03
+
+代码体检：删死代码 + 两处零行为变化的性能优化（详见 `docs/walkthrough/audit-deadcode-r1.md`）。
+
+### 删除（AST 全仓库零引用，逐个核实）
+
+- `eta.has_baseline` / `eta.eta_epoch`（`snapshot()` 已完整覆盖）
+- `form.default_blend_dir` / `form.as_dict`
+- `gui_legacy.on_close_settings`（空壳）
+- `gui/queue_controller` 的三个未接线拖拽空壳（`ui_leftqueue` 有完整实现）
+- `ui_leftqueue.selected_index` / `ui_overview.set_item` / `ui_project.set_scenes`
+
+保留 `uikit.QueueList/ActionBar`（公共组件）与 `view_contract` 契约方法（接口完整性）。
+
+### 优化
+
+- **状态栏脏检查**：`_set_text` 只在文字变化时 configure，省掉 80ms 心跳里无谓的重绘
+- **批量日志时间戳**：一批日志共用一个 `time.strftime`，原生输出爆发时不再每行格式化
+
+### 模块化取舍（报告里有完整论证）
+
+**暂不拆分**：88 方法的 `App` 里旧界面专属约 660 行，但两界面共用业务是核心约定；
+近 5 个真 bug 全是"接缝"问题，与文件长度无关。已有边界检查/打包自检/525 单测控制风险。
+彻底瘦身的前置条件是先废弃 `BRC_UI_LEGACY` 回退。
+
+### 验证
+
+525 条单测（2 个本机无 tkinter 基线错误）、边界检查无违规、打包五项自检通过。
+
 ## [0.13.1] - 2026-12-03
 
 真机第二轮反馈的两处修正，都涉及"看得见的状态"和"文件放哪儿"。

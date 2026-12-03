@@ -216,18 +216,6 @@ class QueueControllerMixin(object):
                 break
         self._refresh_queue()
 
-    def _on_queue_drag_start(self, event):
-        self._drag_from = self.view.queue_nearest(event.y)
-
-    def _on_queue_drag_move(self, _event):
-        return                            # 只在松手时真正移动，避免抖来抖去
-
-    def _on_queue_drag_end(self, event):
-        src = getattr(self, "_drag_from", None)
-        self._drag_from = None
-        if src is None:
-            return
-        dst = self.view.queue_nearest(event.y)
         if src == dst:
             return
         q = queue_store.load()

@@ -43,10 +43,6 @@ class EtaEstimator(object):
 
     # ---- 基线口径 ----
     @property
-    def has_baseline(self):
-        return bool(self.samples)
-
-    @property
     def per_frame(self):
         """当前采用的单帧耗时（秒）；无基线返回 None。"""
         if not self.samples:
@@ -84,10 +80,6 @@ class EtaEstimator(object):
         if per is None:
             return None
         return per * remaining_frames
-
-    def eta_epoch(self, remaining_frames):
-        """返回 (剩余秒数, 口径文案)；无法估算时秒数为 None。"""
-        return self.estimate(remaining_frames), self.mode
 
     def snapshot(self, remaining_frames):
         """给界面用的一揽子数据。"""

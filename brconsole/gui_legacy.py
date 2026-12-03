@@ -1810,11 +1810,6 @@ class App(object):
         y = self.root.winfo_y() + 80
         win.geometry("+%d+%d" % (max(0, x), max(0, y)))
 
-    def on_close_settings(self):
-        win = getattr(self, "_settings_win", None)
-        if win is not None and win.winfo_exists():
-            win.destroy()
-
     def on_close(self):
         if self.job is not None and self.prog.running:
             if not messagebox.askokcancel("任务还在跑", "停止并退出？进度已保存。",
@@ -2045,13 +2040,16 @@ class App(object):
         if not lines and dropped == self._dropped_shown:
             return
         self.txt.configure(state="normal")
+        # 同一批日志共用一个时间戳：原生输出爆发时一批可能几百行，
+        # 每行调一次 time.strftime 是白费；同批行本来就发生在同一瞬间。
+        stamp = _stamp()
         # 丢过的日志必须**说出来**：静默丢日志等于静默丢证据（原生输出开满时会丢）
         if dropped > self._dropped_shown:
             self.txt.insert("end", "[%s] （日志过快，已丢弃最早的 %d 行）\n"
-                            % (_stamp(), dropped - self._dropped_shown))
+                            % (stamp, dropped - self._dropped_shown))
             self._dropped_shown = dropped
         for line in lines:
-            self.txt.insert("end", "[%s] %s\n" % (_stamp(), line))
+            self.txt.insert("end", "[%s] %s\n" % (stamp, line))
         # 别让日志无限长：超出上限就砍掉前面一半
         n = int(self.txt.index("end-1c").split(".")[0])
         if n > LOG_MAX_LINES:
@@ -2070,17 +2068,32 @@ class App(object):
         text = p.status_text()
         self.lbl_status.configure(text=("%s　|　%s" % (text, tail)) if tail else text)
 
+    def _set_text(self, widget, text):
+        """只在文字真的变了才 configure —— 避免 80ms 心跳里无谓的重绘。
+
+        tkinter 的 `Label.configure(text=)` 即使值相同也会走一遍 Tk 命令并触发
+        重绘请求；v2 状态栏每 80ms 刷 3 个 Label，其中帧数/百分比常常几十秒
+        不变。脏检查把这部分空转省掉（预计完成那行每秒才变一次，仍然照常更新）。
+        """
+        cache = getattr(self, "_text_cache", None)
+        if cache is None:
+            cache = self._text_cache = {}
+        key = str(widget)
+        if cache.get(key) == text:
+            return
+        cache[key] = text
+        try:
+            widget.configure(text=text)
+        except Exception:
+            pass
+
     def _refresh_v2_status(self, p):
         """v2 状态栏两行：帧数一行，时间一行（预计完成突出）。
 
         拆分依据：用户看到一半想换算剩余时间、看到一半想安排别的事——
         两个问题在不同时刻问出来，所以分开两行，互不干扰。
         """
-        pct = "%d%%" % int(p.fraction * 100)
-        try:
-            self.lbl_pct.configure(text=pct)
-        except Exception:
-            pass
+        self._set_text(self.lbl_pct, "%d%%" % int(p.fraction * 100))
 
         # 行1：帧数 + 断点 + 队列位置
         l1 = []
@@ -2093,7 +2106,7 @@ class App(object):
             l1.append(self._state_text)
         if self._queue_pos_text:
             l1.append(self._queue_pos_text)
-        self.lbl_prog.configure(text="　·　".join(l1) or "就绪")
+        self._set_text(self.lbl_prog, "　·　".join(l1) or "就绪")
 
         # 行2：时间流（已用 → 单帧 → 速度 → 还剩 → 预计完成）
         ts = []
@@ -2105,7 +2118,7 @@ class App(object):
         if p.eta_sec:
             ts.append("还剩 " + _fmt_secs(p.eta_sec))
             ts.append("预计 %s 完成" % fmt_clock(time.time() + p.eta_sec))
-        self.lbl_eta.configure(text="　·　".join(ts))
+        self._set_text(self.lbl_eta, "　·　".join(ts))
 
     def _refresh_state_label(self):
         info = state_summary(guess_state_path(self.v_output.get()))

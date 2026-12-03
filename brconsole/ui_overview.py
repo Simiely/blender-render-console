@@ -73,12 +73,3 @@ class OverviewModule(uikit.ModuleCard):
             retry = "重试"
         return retry + (sep + tail if sep else "")
 
-    def set_item(self, item):
-        self.name_var.set(item.get("name", "—"))
-        status = item.get("status", "pending")
-        self.pill.set_status(status, uikit.StatusPill.LABELS.get(status, status))
-        for key, var in self.fields.items():
-            value = item.get(key, "—")
-            if key == "retry":
-                value = self._short_retry(value)
-            var.set(str(value))

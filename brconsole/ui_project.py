@@ -80,17 +80,6 @@ class ProjectModule(uikit.ModuleCard):
         self.lbl_collections.grid(row=3, column=0, columnspan=4, sticky="w",
                                   padx=(19, 0), pady=(0, 2))
 
-    def set_scenes(self, names, active=None):
-        """填充场景下拉；names 为空时回到「先读取工程配置」。"""
-        names = list(names or [])
-        if not names:
-            self.scene_combo.configure(values=[SCENE_NEED_READ_LABEL],
-                                       state="disabled")
-            self.scene_var.set(SCENE_NEED_READ_LABEL)
-            return
-        self.scene_combo.configure(values=names, state="readonly")
-        self.scene_var.set(active if active in names else names[0])
-
     def set_collections(self, collections, hidden=(), on_toggle=None):
         """collections: [{name, objects}]；hidden 是要隐藏的名字（勾选＝显示）。"""
         for w in self.collections_box.winfo_children():

@@ -301,10 +301,6 @@ class FormModel(object):
         """
         return complete_output_template(path, blend)
 
-    @staticmethod
-    def default_blend_dir(blend):
-        return os.path.dirname(os.path.abspath(blend)) if blend else ""
-
     # ---------- 存档 → 表单（开机续跑时把上次的任务填回界面）----------
     @classmethod
     def from_config(cls, cfg_dict, blender_exe=""):
@@ -427,6 +423,3 @@ class FormModel(object):
             restart_delay=self.restart_delay,
             max_no_progress_rounds=no_progress)
         return cfg, errors, warns
-
-    def as_dict(self):
-        return dict(self.__dict__)
