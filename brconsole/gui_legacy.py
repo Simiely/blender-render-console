@@ -169,6 +169,12 @@ class App(object):
         self._autofill_blender()
         self._sync_autostart_ui()
         self._sync_resume_ui()
+        # P-19：启动时就把 queue.json 里的历史项回填进左栏。原先只在
+        # 「添加/复制/移除」等操作里刷新 —— 用户打开一看是空的，加一个工程
+        # 却变成两个（旧的那项一直都在存档里，只是没显示）。
+        # 开机自启模式稍后由 try_autostart_resume 处理，这里只负责显示。
+        if getattr(self, "_ui_v2", False):
+            self.root.after(0, self._queue_refresh)
         if demo:
             self._setup_demo()
         elif autostart_mode:

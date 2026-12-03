@@ -2,6 +2,27 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.13.1] - 2026-12-03
+
+真机第二轮反馈的两处修正，都涉及"看得见的状态"和"文件放哪儿"。
+
+### 修复
+
+- **P-19 启动时不显示历史队列**：`App.__init__` 原来只在添加/复制/移除等操作里
+  刷新左栏 Treeview，启动时一次都不刷 —— 用户打开看到空队列，添加一个工程却变成
+  两个（旧项一直在 `queue.json` 里，只是没显示）。修法：`_build` 后 `after(0, _queue_refresh)`
+  回填；开机自启模式仍由 `try_autostart_resume` 处理。
+- **配置从系统目录搬到程序目录**（坑 68）：`pending.json` / `queue.json` / `prefs.json`
+  原先写在 `%LOCALAPPDATA%\blender-render-console`，现在写到**程序所在目录**下的
+  `blender-render-console\` 子目录（打包=exe 目录，源码=仓库根；`BRC_APP_DIR` 可覆盖）。
+  首次启动自动把旧目录的三份存档搬过来（只搬一次），历史任务不丢。
+  `BRC_STORE_DIR` 仍是最高优先级（demo/自检隔离不变）。
+
+### 验证
+
+存档/队列 52 条单测全过（新增迁移与幂等用例）；全量 525 条仅剩 2 个本机无 tkinter 的
+既有加载错误；边界检查无违规；打包五项自检通过。
+
 ## [0.13.0] - 2026-12-03
 
 **UI v2 正式入库**：按 `design/mockup_v9.html` 重构的主界面 —— 左栏 340px 全高渲染队列 +

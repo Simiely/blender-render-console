@@ -32,3 +32,7 @@ tools/_smoke/
 .idea/
 Thumbs.db
 desktop.ini
+
+# ===== 运行时存档（配置跟着程序走，绝不入库）=====
+blender-render-console/
+*.before-*.py

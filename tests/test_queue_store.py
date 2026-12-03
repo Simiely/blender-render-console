@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """多工程队列存储层测试（不碰 GUI、不跑 Blender）。
 
-用临时目录伪造 LOCALAPPDATA，避免污染真实 pending.json / queue_store.json。
+用临时目录伪造程序目录（BRC_APP_DIR），避免污染真实 pending.json / queue_store.json。
 """
 
 import json
@@ -22,15 +22,20 @@ from brconsole.core import JobConfig             # noqa: E402
 class TestQueue(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp(prefix=".brc-queue-test-")
-        self._old_env = os.environ.get("LOCALAPPDATA")
-        os.environ["LOCALAPPDATA"] = self.dir
+        self._old_app = os.environ.get("BRC_APP_DIR")
+        self._old_local = os.environ.get("LOCALAPPDATA")
+        os.environ["BRC_APP_DIR"] = self.dir
+        # 旧目录指向另一个空临时目录，确保不会迁移真实用户存档
+        os.environ["LOCALAPPDATA"] = self.dir + "-legacy"
 
     def tearDown(self):
-        if self._old_env is None:
-            os.environ.pop("LOCALAPPDATA", None)
-        else:
-            os.environ["LOCALAPPDATA"] = self._old_env
+        for key, old in (("BRC_APP_DIR", self._old_app), ("LOCALAPPDATA", self._old_local)):
+            if old is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old
         shutil.rmtree(self.dir, ignore_errors=True)
+        shutil.rmtree(self.dir + "-legacy", ignore_errors=True)
 
     def cfg(self, name):
         return JobConfig(os.path.join(self.dir, name + ".blend"), [1, 2],

@@ -22,9 +22,12 @@ from brconsole.state import JobState                               # noqa: E402
 
 class Base(unittest.TestCase):
     def setUp(self):
-        self._old = os.environ.get("LOCALAPPDATA")
+        self._old = os.environ.get("BRC_APP_DIR")
+        self._old_local = os.environ.get("LOCALAPPDATA")
         self.tmp = tempfile.mkdtemp(prefix="brc-taskstore-")
-        # 临时 LOCALAPPDATA 下再套一层，顺便验证 store_dir 会长出子目录
+        # 程序目录用临时目录模拟；LOCALAPPDATA 指向另一个临时目录，
+        # 这样迁移逻辑不会误把真实用户存档搬走。
+        os.environ["BRC_APP_DIR"] = os.path.join(self.tmp, "App")
         os.environ["LOCALAPPDATA"] = os.path.join(self.tmp, "Local")
         self.blend = os.path.join(self.tmp, "house.blend")
         with open(self.blend, "wb") as f:
@@ -35,10 +38,11 @@ class Base(unittest.TestCase):
         self.out = os.path.join(self.tmp, "out", "frame_####")
 
     def tearDown(self):
-        if self._old is None:
-            os.environ.pop("LOCALAPPDATA", None)
-        else:
-            os.environ["LOCALAPPDATA"] = self._old
+        for key, old in (("BRC_APP_DIR", self._old), ("LOCALAPPDATA", self._old_local)):
+            if old is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def cfg(self, **kw):
@@ -71,9 +75,9 @@ class Base(unittest.TestCase):
 
 
 class TestStore(Base):
-    def test_dir_is_under_localappdata(self):
+    def test_dir_is_under_app_dir(self):
         self.assertEqual(taskstore.store_dir(),
-                         os.path.join(os.environ["LOCALAPPDATA"],
+                         os.path.join(os.environ["BRC_APP_DIR"],
                                       "blender-render-console"))
         self.assertTrue(taskstore.pending_path().endswith("pending.json"))
 
@@ -320,6 +324,22 @@ class TestStoreDirOverride(unittest.TestCase):
     用户后续读取全跑在 python.exe 上 —— 所以 demo 必须能把存档整个关进临时目录。
     """
 
+    def setUp(self):
+        self._old_app = os.environ.get("BRC_APP_DIR")
+        self._old_local = os.environ.get("LOCALAPPDATA")
+        self.dir = tempfile.mkdtemp(prefix="brc-dir-")
+        os.environ["BRC_APP_DIR"] = self.dir
+        os.environ["LOCALAPPDATA"] = self.dir + "-legacy"
+
+    def tearDown(self):
+        for key, old in (("BRC_APP_DIR", self._old_app), ("LOCALAPPDATA", self._old_local)):
+            if old is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = old
+        shutil.rmtree(self.dir, ignore_errors=True)
+        shutil.rmtree(self.dir + "-legacy", ignore_errors=True)
+
     def test_override_redirects_pending_and_queue(self):
         d = tempfile.mkdtemp(prefix="brc-store-override-")
         old = os.environ.get("BRC_STORE_DIR")
@@ -339,12 +359,35 @@ class TestStoreDirOverride(unittest.TestCase):
             else:
                 os.environ["BRC_STORE_DIR"] = old
 
-    def test_no_override_uses_localappdata(self):
+    def test_no_override_uses_app_dir(self):
         old = os.environ.pop("BRC_STORE_DIR", None)
         try:
-            base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
             self.assertEqual(taskstore.store_dir(),
-                             os.path.join(base, taskstore.APP_DIRNAME))
+                             os.path.join(os.environ["BRC_APP_DIR"],
+                                          taskstore.APP_DIRNAME))
+        finally:
+            if old is not None:
+                os.environ["BRC_STORE_DIR"] = old
+
+    def test_legacy_localappdata_store_is_migrated_once(self):
+        """旧 LOCALAPPDATA 里的 pending/queue/prefs 自动搬到程序目录，历史任务不丢。"""
+        old = os.environ.pop("BRC_STORE_DIR", None)
+        try:
+            legacy = os.path.join(os.environ["LOCALAPPDATA"], taskstore.APP_DIRNAME)
+            os.makedirs(legacy, exist_ok=True)
+            for name in ("pending.json", "queue.json", "prefs.json"):
+                with open(os.path.join(legacy, name), "w", encoding="utf-8") as f:
+                    f.write('{"migrated": "%s"}' % name)
+            target = taskstore.store_dir()
+            for name in ("pending.json", "queue.json", "prefs.json"):
+                with open(os.path.join(target, name), encoding="utf-8") as f:
+                    self.assertIn(name, f.read())
+            # 再写一份到旧目录，不应被二次搬运覆盖
+            with open(os.path.join(legacy, "queue.json"), "w", encoding="utf-8") as f:
+                f.write('{"new": true}')
+            taskstore.store_dir()
+            with open(os.path.join(target, "queue.json"), encoding="utf-8") as f:
+                self.assertIn("migrated", f.read())
         finally:
             if old is not None:
                 os.environ["BRC_STORE_DIR"] = old

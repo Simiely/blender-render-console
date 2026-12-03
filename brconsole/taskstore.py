@@ -26,6 +26,7 @@ import tempfile
 import time
 
 from . import diskspace
+from . import layout
 from .core import JobConfig
 from .state import JobState
 
@@ -38,23 +39,58 @@ APP_DIRNAME = "blender-render-console"
 
 
 def store_dir():
-    """存档目录：`%LOCALAPPDATA%\\blender-render-console`（非 Windows 退回家目录）。
+    """存档目录：**程序所在目录**下的 `blender-render-console/`（v0.13.1 起）。
 
-    刻意**不放输出目录旁边**：开机自启时还不知道任务在哪，
-    必须有一个跟工程/输出无关的固定位置能问出「有没有待办任务」。
+    为什么从 `%LOCALAPPDATA%` 搬走：用户希望配置跟着程序走（换机器/绿色部署时
+    整个目录一起带走），不要在系统目录里留下一堆看不见的文件。仍然**不放输出
+    目录旁边** —— 开机自启时还不知道任务在哪，必须有一个跟工程/输出无关的
+    固定位置能问出「有没有待办任务」，程序目录正好满足。
 
-    设了 `BRC_STORE_DIR` 就整体重定向 —— demo/自检用它把自己的队列和 pending
-    关进临时目录，绝不读写用户真实存档（曾经 demo 项连带 python.exe 假 Blender
-    被写进真实 queue.json，用户后续读取全跑在 python.exe 上）。
+    迁移：若程序目录下还没有存档、但旧的 LOCALAPPDATA 目录里有，首次调用时
+    整体搬过来（pending / queue / prefs），用户历史任务不丢；搬完原目录留空。
+    只搬一次 —— 目标一旦有存档就不再碰旧目录，避免两边来回覆盖。
+
+    优先级：`BRC_STORE_DIR`（demo/自检整体隔离） > `BRC_APP_DIR`（测试注入程序目录）
+    > 自动探测（`layout.app_dir()`：打包=exe 目录，源码=仓库根）。
     """
     override = os.environ.get("BRC_STORE_DIR")
     if override:
         os.makedirs(override, exist_ok=True)
         return override
-    base = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
-    if not base:
-        base = os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, APP_DIRNAME)
+
+    target = os.path.join(layout.app_dir(), APP_DIRNAME)
+    os.makedirs(target, exist_ok=True)
+
+    # 一次性迁移旧存档：只有目标为空、且旧目录确实有文件时才搬。
+    marker = os.path.join(target, ".migrated-from-localappdata")
+    if not os.path.exists(marker):
+        legacy = os.environ.get("LOCALAPPDATA") or os.environ.get("APPDATA")
+        if legacy:
+            legacy = os.path.join(legacy, APP_DIRNAME)
+            if os.path.isdir(legacy) and legacy != target:
+                names = (FILENAME, PREFS_FILENAME, "queue.json")
+                if any(os.path.exists(os.path.join(legacy, n)) for n in names):
+                    for n in names:
+                        src, dst = os.path.join(legacy, n), os.path.join(target, n)
+                        if os.path.exists(src) and not os.path.exists(dst):
+                            try:
+                                os.replace(src, dst)
+                            except OSError:
+                                # 跨盘/占用等情况下退回复制，保证不丢
+                                import shutil
+                                shutil.copy2(src, dst)
+                    try:
+                        with open(marker, "w", encoding="utf-8") as f:
+                            f.write("")
+                    except OSError:
+                        pass
+        else:
+            try:
+                with open(marker, "w", encoding="utf-8") as f:
+                    f.write("")
+            except OSError:
+                pass
+    return target
 
 
 def pending_path():

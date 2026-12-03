@@ -27,3 +27,22 @@
 #   assets/app.ico                 —— gui.icon_path
 #   selftest/fake_blender.py       —— main 的 --demo / 打包自检
 FROZEN_SUBDIR = "_brc"
+
+
+def app_dir():
+    """程序所在目录 —— 存档/偏好跟程序走，不再写系统 LOCALAPPDATA。
+
+    - 打包后：exe 所在目录（`sys.executable` 的父目录），**不是** `_MEIPASS`
+      —— 后者是每次启动都变的临时解压目录，写进去下次就没了；
+    - 源码运行：`brconsole/` 的父目录（仓库根）；
+    - `BRC_APP_DIR` 可覆盖（测试隔离用；demo 的自检隔离仍由 `BRC_STORE_DIR` 负责）。
+    """
+    import os
+    import sys
+
+    override = os.environ.get("BRC_APP_DIR")
+    if override:
+        return os.path.abspath(override)
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
