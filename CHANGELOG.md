@@ -2,6 +2,37 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.16.0] - 2026-12-03
+
+**只保留一条路**：删除两套旧界面、`--ui` 开关与 Pillow 依赖。
+用户明确"不用退回"，冗余整体清理 —— 此后改界面只需要改一处。
+
+### 删除（`brconsole/` 51 文件 12,872 行 → 30 文件 8,336 行，**-35%**）
+
+- **视图契约体系**：`brconsole/gui/` 包（app/app_state/common + 8 个 controller）、
+  `view_contract.py`、`gui_view_new.py`
+- **旧组件库**：`ui_frames.py` / `ui_leftqueue.py` / `ui_log.py` / `ui_overview.py` /
+  `ui_program.py` / `ui_project.py` / `ui_render.py` / `uikit.py`
+- **旧两列界面**：`gui_app._build_legacy`（334 行）、`QueuePanel` 类（151 行）、
+  7 个旧专属方法（`pick_blend` / `maybe_inspect` / `open_queue` / `run_queue` /
+  `add_current_to_queue` / `_on_log_scroll` / `_on_seg_box_resize`）
+- **`_ui_v2` 恒真分支**：只有一套界面后，7 处 `if _ui_v2 … else 旧界面` 的 else 全成死代码
+- **启动开关**：`main.py` 的 `--ui=` 与 `ui_mode()`；`BRC_UI_LEGACY` 环境变量
+- **测试**：`test_gui_controllers.py` / `test_view_contract.py` / `test_uikit.py`
+- **依赖**：`requirements.txt` 去掉 `Pillow>=10.0`（唯一使用者 uikit 已删）
+
+### 重命名（消除坑 67 的误导命名）
+
+- `brconsole/gui_legacy.py` → **`gui_app.py`**（业务的宿主，唯一界面入口）
+- `brconsole/ui_v2.py` → **`ui_main.py`**（布局）
+- 名字里不再有 "legacy"/"v2" 这种暗示"还有另一套"的词
+
+### 验证
+
+**543 条单测全绿（0 error / 0 failure，1 skipped）** —— 删掉两个依赖 tkinter 的测试后，
+原先那 2 个"本机无 tkinter"的基线错误也随之消失。
+`pyflakes` 干净、架构 0 环、边界规则全过、打包五项自检通过。
+
 ## [0.15.0] - 2026-12-03
 
 **界面决策逻辑抽到可测层（P3-1）** + 修复一个藏了两轮的重复定义 bug。

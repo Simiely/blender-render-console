@@ -13,9 +13,8 @@
       diskspace.py  开工前的磁盘空间预检
       autostart.py  开机自启（HKCU 的 Run 项）
       theme.py      深色主题
-      uikit.py      可复用 UI 零件（卡片 / 按钮 / 胶囊 / 滚动区）
       tkboot.py     缺 tkinter 时带 sidecar 自举重启
-    （碰 tkinter 的都在界面层：gui/ 包、gui_view_new、ui_*、theme、uikit；
+    （碰 tkinter 的只有界面层：gui_app、ui_main、theme、min_gui；
      白名单由 `tools/check_boundaries.py` 守着）
 
     core.py         调度核心：子进程 + 双通道读取 + 崩溃续跑
@@ -26,9 +25,8 @@
     taskstore.py    待办任务存档（开机续跑的依据：任务"是什么"；autoresume 唯一来源）
     queue_store.py  多工程队列（顺序与状态；不再存第二份 autoresume）
     cli.py          命令行适配器 —— 只该被组合根依赖，不许被界面依赖
-    view_contract.py 控制器与视图之间的语义契约（无 tkinter，FakeView 可单测）
-    gui/            界面控制包：app 薄壳 + app_state + 8 个 controller mixin +
-                    common（共享导入）；唯一 Tk 视图实现在 gui_view_new.TkView
+    crashlog.py     崩溃/异常落盘（程序目录 crash-*.log，纯逻辑可单测）
+    gui_app.py      唯一界面入口：业务的宿主（布局在 ui_main.py）
     driver.py       跑在 **Blender 进程内**的驱动脚本。它不是本机的模块，
                     靠 `core.read_driver_source()` 注入源码字符串执行，
                     所以依赖图上没有任何边 —— 改了它要跑真机冒烟。
@@ -37,7 +35,7 @@
 所以它 import 界面层不算违规）。依赖方向必须指向更稳定的方向（SDP）。
 实测 0 环、`tools/check_boundaries.py` 的 7 条规则全过；SDP 的实测违规数以脚本为准。
 ⚠️ 当前剩余 SDP 例外是：`guimodel` 的纯逻辑子模块直接依赖 `core` 的共用原语、
-`queue_store → taskstore`、`ui_leftqueue → ui_program`。这些是同层/上下层工具依赖，
+`queue_store → taskstore`。这些是同层/上下层工具依赖，
 不是界面反向依赖；判断架构仍以 0 环、边界规则与 `tools/check_arch.py` 为准。
 """
 
@@ -50,4 +48,4 @@
 #    共用常量放**叶子模块**：打包布局见 `layout.py`。
 #    这条由 `tools/check_boundaries.py` 的 `init-stays-leaf` 规则守着。
 
-__version__ = "0.15.0"
+__version__ = "0.16.0"

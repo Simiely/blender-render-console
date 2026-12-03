@@ -21,21 +21,6 @@ from brconsole.layout import FROZEN_SUBDIR  # noqa: E402
 from brconsole.cli import main as cli_main  # noqa: E402
 
 GUI_FLAGS = {"--gui", "--demo", "--autostart"}
-UI_PREFIX = "--ui="          # --ui=legacy → v2 新界面（默认）；--ui=current → 旧三栏界面
-
-
-def ui_mode(argv):
-    """界面实现的选择：**默认 legacy → v2 新界面**，--ui=current 回旧三栏界面。
-
-    注意名字是迁移期留下的历史叫法，容易读反（见 rules/关键坑.md 坑 67）：
-    - `legacy` 实际指向 `brconsole/gui_legacy.py`，即 UI v2（mockup_v9 的实现）；
-    - `current` 指向 `brconsole/gui/` 包，是迁移前的三栏界面。
-    两条界面共用同一份内核与业务方法，随时可以切回去做对照。
-    """
-    for a in argv:
-        if a.startswith(UI_PREFIX):
-            return a[len(UI_PREFIX):].strip() or "legacy"
-    return "legacy"
 FAKE_FLAG = "--fake-blender"      # 打包后 --demo 用它把本 exe 当「假 Blender」再拉起来
 SELFTEST_SUBDIR = (FROZEN_SUBDIR, "selftest")
 
@@ -110,16 +95,13 @@ def run_gui(argv):
             "本机 Python 没有 tkinter，也没有可用的 sidecar。\n"
             "先执行：python tools/build_tkinter.py\n")
         return 2
-    mode = ui_mode(argv)
-    if mode == "legacy":
-        from brconsole.gui_legacy import run_gui as _run
-    else:
-        from brconsole.gui import run_gui as _run
+    # v0.16.0 起只有一套界面（v2）。旧的 --ui 开关与三栏界面已删除 —— 没有第二条
+    # 路径需要切换，留着开关只会让人以为还有得选。
+    from brconsole.gui_app import run_gui as _run
 
     demo = "--demo" in argv
     autostart_mode = "--autostart" in argv
-    # --ui=xxx 不是工程路径，必须在这里滤掉，否则会被当成 preset_blend
-    rest = [a for a in argv if a not in GUI_FLAGS and not a.startswith(UI_PREFIX)]
+    rest = [a for a in argv if a not in GUI_FLAGS]     # --gui <工程.blend>
     preset = rest[0] if rest else None
     factory = _demo_cmd_factory() if demo else None
     if demo and factory is None:
@@ -133,7 +115,7 @@ def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] == FAKE_FLAG:
         return run_fake_blender(argv[1:])
-    if not argv or argv[0] in GUI_FLAGS or any(a.startswith(UI_PREFIX) for a in argv):
+    if not argv or argv[0] in GUI_FLAGS:
         return run_gui(argv)
     return cli_main(argv)
 

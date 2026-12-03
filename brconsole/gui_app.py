@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""tkinter 界面层。
+"""tkinter 界面层 —— 业务的宿主，也是唯一的界面入口（v0.16.0 起）。
+
+布局在 `ui_main.py`；本文件只放"和渲染打交道"的业务方法（开始/停止/队列/
+读配置/收尾）。判断逻辑（文案、队列推进、集合保留）都在 `guimodel` 纯逻辑层，
+那里有单测兜着。
 
 规则（改这个文件前先看 `guimodel.py`）：
 - **业务逻辑一律不在界面里**：表单→配置、事件→状态字段、日志缓冲都在 `guimodel`
@@ -162,8 +166,7 @@ class App(object):
         # 「添加/复制/移除」等操作里刷新 —— 用户打开一看是空的，加一个工程
         # 却变成两个（旧的那项一直都在存档里，只是没显示）。
         # 开机自启模式稍后由 try_autostart_resume 处理，这里只负责显示。
-        if getattr(self, "_ui_v2", False):
-            self.root.after(0, self._queue_refresh)
+        self.root.after(0, self._queue_refresh)
         if demo:
             self._setup_demo()
         elif autostart_mode:
@@ -203,20 +206,18 @@ class App(object):
             pass
 
     def _build(self, root):
-        """界面入口。默认走 v2（新界面），`BRC_UI_LEGACY=1` 回到两列旧界面。
+        """界面入口：v2（design/mockup_v9.html 的实现）。
 
-        v2 = design/mockup_v9.html 的实现。旧实现整份保留在 `_build_legacy`，
-        业务逻辑（on_start / _launch / _collect_form …）两套共用。
+        v0.16.0 起只保留这一套界面。旧的两列界面（`_build_legacy` + `QueuePanel`）
+        与视图契约体系（`brconsole/gui/` 包 + `view_contract` + `gui_view_new` +
+        `ui_*.py` + `uikit`）已整体删除 —— 它们没有任何入口再能到达，留着只是
+        让"改一处要改三遍"的风险继续存在。
         """
-        if os.environ.get("BRC_UI_LEGACY"):
-            self._build_legacy(root)
-            return
         self._init_vars()
-        self._ui_v2 = True
         self._state_text = "断点：无"
         self._queue_pos_text = ""
-        from .ui_v2 import build as build_ui_v2
-        build_ui_v2(self, root)
+        from .ui_main import build as build_ui_main
+        build_ui_main(self, root)
 
     def _init_vars(self):
         """全部界面变量。两条界面实现共用同一批变量名，所以抽出来。"""
@@ -256,341 +257,6 @@ class App(object):
         self.v_blender_ver = tk.StringVar()
         # 挂起的善后倒计时（关机/睡眠）：新任务开始时必须撤掉
         self._pending_countdown = None
-
-    def _build_legacy(self, root):
-        pad = {"padx": 6, "pady": 4}
-        root.columnconfigure(0, weight=1)
-        root.rowconfigure(2, weight=1)
-
-        # ---- 任务配置（两列分区）----
-        #
-        # 为什么改成两列：14 行平铺成"一堵墙"，找东西全靠读文字。现在左边是
-        # 「这个工程渲什么」（工程/场景/Blender/输出），右边是「怎么渲」
-        # （引擎/设备/格式）；帧范围、挂机选项、集合横跨两列，因为它们是长条形的。
-        # 窗口 1000→1100 是为了两列的输入框都不至于太短。
-        box = ttk.LabelFrame(root, text="任务")
-        box.grid(row=0, column=0, sticky="ew", padx=8, pady=(8, 4))
-        box.columnconfigure(0, weight=1, uniform="col")
-        box.columnconfigure(1, weight=1, uniform="col")
-
-        left = ttk.Frame(box)
-        left.grid(row=0, column=0, sticky="nsew", padx=(8, 14), pady=(4, 2))
-        left.columnconfigure(1, weight=1)      # 输入框吃掉左列的多余宽度
-
-        right = ttk.Frame(box)
-        right.grid(row=0, column=1, sticky="nsew", padx=(14, 8), pady=(4, 2))
-        right.columnconfigure(1, weight=1)
-
-        self.v_blend = tk.StringVar()
-        self.v_scene = tk.StringVar(value=SCENE_NEED_READ_LABEL)
-        self.v_blender = tk.StringVar()
-        self.v_output = tk.StringVar()
-        # ⚠️ 帧范围没有 v_* 单值（起/止/步长）：它是**段列表**，每段一行控件、
-        #    段数会变，用固定的 StringVar 表达不了（见 `_add_segment_row`）。
-        self.v_engine = tk.StringVar(value=ENGINES[0][1])
-        self.v_samples = tk.StringVar()
-        self.v_device = tk.StringVar(value=DEVICES[0][1])
-        self.v_w = tk.StringVar()
-        self.v_h = tk.StringVar()
-        self.v_pct = tk.StringVar()
-        self.v_format = tk.StringVar(value=format_label(FORMATS[0][0]))
-        # 图片位数：格式是「保持工程设置」时这里显示"随工程"且控件禁用 ——
-        # 说了不碰工程，就不该让人以为还能单独改位数
-        self.v_depth = tk.StringVar(value=DEPTH_KEEP_LABEL)
-        self.v_resume = tk.BooleanVar(value=True)
-        # 原生输出**默认开启**（v0.8.1）：它才是排错时真正有用的东西（Python traceback、
-        # 着色器编译失败、纹理找不到都只出现在这里）。重复的采样进度行由
-        # `NativeLineFilter` 折叠，不会把面板刷爆。
-        self.v_native = tk.BooleanVar(value=True)
-        # 重试策略**只有一个下拉**（v0.8.4）：选中的次数同时作用于重启与单帧尝试，
-        # 选「一直重复」则两者都不限。原先一个下拉 + 两个数字框 + 两行说明，
-        # 那四件东西其实只表达了一件事（见 guimodel.retry_plan）。
-        self.v_retry = tk.StringVar(value=DEFAULT_RETRY)
-        # 开机自启勾选态**不从记忆读**，而是下面按注册表实际登记情况回填 ——
-        # 界面必须反映"真的会自启吗"，不能显示一个自己记的、可能已经失效的状态
-        self.v_autostart = tk.BooleanVar(value=False)
-        self.v_auto_resume = tk.BooleanVar(value=True)
-        # 「任务结束后」：本次会话的选择，**不入存档** —— 每次启动都回到"什么都不做"，
-        # 这是更安全的默认（开机自启续跑完一个任务后，机器不该因为上次的旧选择被关掉）
-        self.v_aftermath = tk.StringVar(value=AFTERMATH_LABELS[0][0])
-        # Blender 多版本候选（locate 探测结果），供下拉选择；选择即写 v_blender
-        self._blender_by_label = {}
-        self._blender_candidates = []
-        self.v_blender_ver = tk.StringVar()
-        # 挂起的善后倒计时（关机/睡眠）：{(dialog, cancel)} —— 新任务开始时必须撤掉，
-        # 否则"渲完弹 60 秒倒计时 → 用户这期间点开始渲染 → 机器把新渲染关掉"
-        self._pending_countdown = None
-
-        pad = {"padx": 6, "pady": 3}
-
-        # ======== 左列：这个工程渲什么 ========
-        r = 0
-        ttk.Label(left, text="工程 .blend").grid(row=r, column=0, sticky="w", **pad)
-        self.ent_blend = ttk.Entry(left, textvariable=self.v_blend)
-        self.ent_blend.grid(row=r, column=1, sticky="ew", **pad)
-        self.ent_blend.bind("<FocusOut>", lambda _e: self.maybe_inspect())
-        ttk.Button(left, text="浏览…", width=9, command=self.pick_blend).grid(
-            row=r, column=2, **pad)
-
-        r += 1
-        ttk.Label(left, text="场景").grid(row=r, column=0, sticky="w", **pad)
-        self.cmb_scene = ttk.Combobox(left, textvariable=self.v_scene, width=22,
-                                      state="disabled", values=[SCENE_NEED_READ_LABEL])
-        self.cmb_scene.grid(row=r, column=1, sticky="w", **pad)
-        self.cmb_scene.bind("<<ComboboxSelected>>", self.on_scene_change)
-        self.lbl_scene = ttk.Label(
-            left, text="读取工程配置后可用", style="Muted.TLabel")
-        self.lbl_scene.grid(row=r, column=2, sticky="w", **pad)
-
-        r += 1
-        ttk.Label(left, text="Blender").grid(row=r, column=0, sticky="w", **pad)
-        ttk.Entry(left, textvariable=self.v_blender).grid(row=r, column=1,
-                                                          sticky="ew", **pad)
-        ttk.Button(left, text="自动探测", width=9,
-                   command=self.autofill_blender).grid(row=r, column=2, **pad)
-
-        r += 1
-        ttk.Label(left, text="输出模板").grid(row=r, column=0, sticky="w", **pad)
-        ttk.Entry(left, textvariable=self.v_output).grid(row=r, column=1,
-                                                         sticky="ew", **pad)
-        ttk.Button(left, text="选择目录", width=9, command=self.pick_output).grid(
-            row=r, column=2, **pad)
-
-        # ======== 右列：怎么渲 ========
-        rr = 0
-        ttk.Label(right, text="引擎 / 采样").grid(row=rr, column=0, sticky="w", **pad)
-        g = ttk.Frame(right)
-        g.grid(row=rr, column=1, sticky="w")
-        ttk.Combobox(g, textvariable=self.v_engine, width=17, state="readonly",
-                     values=[v for _, v in ENGINES]).pack(side="left")
-        ttk.Label(g, text="采样").pack(side="left", padx=(10, 2))
-        ttk.Entry(g, textvariable=self.v_samples, width=7).pack(side="left")
-        ttk.Label(g, text="（留空＝保持工程设置）", foreground="#9aa0a6").pack(
-            side="left", padx=(6, 0))
-
-        rr += 1
-        ttk.Label(right, text="设备 / 分辨率").grid(row=rr, column=0,
-                                                    sticky="w", **pad)
-        h = ttk.Frame(right)
-        h.grid(row=rr, column=1, sticky="w")
-        ttk.Combobox(h, textvariable=self.v_device, width=9, state="readonly",
-                     values=[v for _, v in DEVICES]).pack(side="left")
-        ttk.Label(h, text="宽").pack(side="left", padx=(10, 2))
-        ttk.Entry(h, textvariable=self.v_w, width=6).pack(side="left")
-        ttk.Label(h, text="高").pack(side="left", padx=(6, 2))
-        ttk.Entry(h, textvariable=self.v_h, width=6).pack(side="left")
-        ttk.Label(h, text="%").pack(side="left", padx=(10, 2))
-        ttk.Entry(h, textvariable=self.v_pct, width=5).pack(side="left")
-
-        rr += 1
-        ttk.Label(right, text="格式 / 位数").grid(row=rr, column=0,
-                                                  sticky="w", **pad)
-        f = ttk.Frame(right)
-        f.grid(row=rr, column=1, sticky="w")
-        self.cmb_format = ttk.Combobox(f, textvariable=self.v_format, width=20,
-                                       state="readonly",
-                                       values=[format_label(s[0]) for s in FORMATS])
-        self.cmb_format.pack(side="left")
-        self.cmb_format.bind("<<ComboboxSelected>>", self._on_format_changed)
-        fit_combobox(self.cmb_format)       # 宽度按最长选项实测算，不靠手填字符数
-        ttk.Label(f, text="位数").pack(side="left", padx=(12, 2))
-        self.cmb_depth = ttk.Combobox(f, textvariable=self.v_depth, width=7,
-                                      state="disabled",
-                                      values=depth_choices(FORMATS[0][0]))
-        self.cmb_depth.pack(side="left")
-        fit_combobox(self.cmb_depth)
-
-        # ---- 分隔：上排是"渲什么/怎么渲"，下排是"渲哪几帧" ----
-        ttk.Separator(box, orient="horizontal").grid(
-            row=1, column=0, columnspan=2, sticky="ew", padx=10, pady=(6, 2))
-
-        # ---- 帧范围：**段列表**（一段一行、可增可删、每段自带步长）----
-        #
-        # 早先这里是「起/止/步长 + 一个 20 字符宽的帧列表输入框」：多段不连续的序列帧
-        # 只能挤在那个框里手打，语法没写在界面上、报错还是 Python 原文，
-        # 而且框几乎看不见 —— 等于"功能有，但没人用得上"。
-        # 现在改成：点「＋ 添加一段」→ 新起一行 → 填这一段的起/止/步长。
-        frames_row = ttk.Frame(box)
-        frames_row.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=2)
-        frames_row.columnconfigure(1, weight=1)
-        ttk.Label(frames_row, text="帧范围").grid(row=0, column=0, sticky="nw", **pad)
-        self.seg_box = ttk.Frame(frames_row)
-        self.seg_box.grid(row=0, column=1, sticky="ew")
-        self.seg_box.columnconfigure(0, weight=1)
-        # 段行容器：增删只重建它，不动下面的按钮与回显行
-        self.seg_rows = ttk.Frame(self.seg_box)
-        self.seg_rows.grid(row=0, column=0, sticky="w")
-        self._seg_rows = []
-        seg_btns = ttk.Frame(self.seg_box)
-        seg_btns.grid(row=1, column=0, sticky="w", pady=(3, 0))
-        ttk.Button(seg_btns, text="＋ 添加一段", width=12,
-                   command=self.on_add_segment).pack(side="left")
-        ttk.Label(seg_btns, text="多段不连续：加一段填一段；每段可单独填步长"
-                                 "（如 100-200 每 5 帧）；段之间重复的帧只渲一次",
-                  style="Muted.TLabel").pack(side="left", padx=(10, 0))
-        # 实时回显：改了任一格就重算 —— 按下开始之前就能看到"到底会渲哪些帧"
-        # wraplength 随容器宽度变：段多的时候这行会很长，不折行就会被右边缘裁掉
-        self.lbl_frames = ttk.Label(self.seg_box, text="", style="Muted.TLabel",
-                                    justify="left")
-        self.lbl_frames.grid(row=2, column=0, sticky="w", pady=(3, 0))
-        self.seg_box.bind("<Configure>", self._on_seg_box_resize)
-
-        # ---- 分隔：下面是挂机相关 ----
-        ttk.Separator(box, orient="horizontal").grid(
-            row=3, column=0, columnspan=2, sticky="ew", padx=10, pady=(6, 2))
-
-        # ======== 通栏：挂机选项 ========
-        opts_all = ttk.Frame(box)
-        opts_all.grid(row=4, column=0, columnspan=2, sticky="ew", padx=8, pady=2)
-
-        # 第一行：断点续跑 + 失败重试 + 一句说明（窗口 1100 宽，三者放得下）
-        opts = ttk.Frame(opts_all)
-        opts.grid(row=0, column=0, sticky="w")
-        ttk.Checkbutton(opts, text="从断点续跑（未完成的帧接着渲染）",
-                        variable=self.v_resume).pack(side="left")
-        # 重试策略只剩这一个下拉（v0.8.4）：**选中的次数同时管重启和单帧尝试**。
-        # 原先的「连续无进展」「单帧最多尝试」两个数字框 + 两行长说明表达的是同一件事，
-        # 全删了（见 guimodel.retry_plan）。
-        ttk.Label(opts, text="失败重试").pack(side="left", padx=(16, 6))
-        self.cmb_retry = ttk.Combobox(opts, textvariable=self.v_retry, state="readonly",
-                                      values=list(RETRY_CHOICES))
-        self.cmb_retry.pack(side="left")
-        fit_combobox(self.cmb_retry, list(RETRY_CHOICES))
-        self.cmb_retry.bind("<<ComboboxSelected>>", lambda _e: self._sync_retry_note())
-        # 说明跟着下拉走：它是"这一次到底放宽/收紧了什么"，不含它就等于没解释
-        self.lbl_retry_note = ttk.Label(opts, text=retry_note(DEFAULT_RETRY),
-                                        style="Muted.TLabel")
-        self.lbl_retry_note.pack(side="left", padx=(10, 0))
-
-        opts2 = ttk.Frame(opts_all)
-        opts2.grid(row=1, column=0, sticky="w", pady=(2, 0))
-        ttk.Checkbutton(opts2, text="显示 Blender 原生输出（默认开，同类进度行自动折叠）",
-                        variable=self.v_native).pack(side="left")
-
-        # ---- 开机自启 / 自动续跑 ----
-        boot = ttk.Frame(opts_all)
-        boot.grid(row=2, column=0, sticky="w", pady=(2, 0))
-        self.chk_autostart = ttk.Checkbutton(
-            boot, text="开机自动启动", variable=self.v_autostart,
-            command=self.on_toggle_autostart)
-        self.chk_autostart.pack(side="left")
-        # ⚠️ 这个勾选**必须真的接上**：曾经它只是个摆设（v_auto_resume 建了、显示了，
-        #    全项目没有一处读它 —— 勾/取消都没作用）。现在它有两个作用点：
-        #    ① 点「开始渲染」时按勾选态写存档里的 autoresume；
-        #    ② 当场改已有存档的标记（取消勾选立刻生效，不用等下次开始）。
-        self.chk_auto_resume = ttk.Checkbutton(
-            boot, text="启动时自动续跑未完成任务", variable=self.v_auto_resume,
-            command=self.on_toggle_auto_resume)
-        self.chk_auto_resume.pack(side="left", padx=(12, 0))
-        self.lbl_autostart = ttk.Label(boot, text="", style="Muted.TLabel")
-        self.lbl_autostart.pack(side="left", padx=10)
-
-        misc = ttk.Frame(opts_all)
-        misc.grid(row=3, column=0, sticky="w", pady=(2, 0))
-        ttk.Label(misc, text="任务结束后").pack(side="left")
-        self.cmb_aftermath = ttk.Combobox(misc, textvariable=self.v_aftermath, width=15,
-                                          state="readonly",
-                                          values=[l for l, _ in AFTERMATH_LABELS])
-        self.cmb_aftermath.pack(side="left", padx=(4, 0))
-        ttk.Label(misc, text="Blender 版本").pack(side="left", padx=(18, 2))
-        self.cmb_blender_ver = ttk.Combobox(misc, textvariable=self.v_blender_ver,
-                                            width=20, state="readonly", values=[])
-        self.cmb_blender_ver.pack(side="left")
-        self.cmb_blender_ver.bind("<<ComboboxSelected>>", self.on_blender_version)
-        ttk.Label(misc, text="（探测到多个版本时可切换）",
-                  style="Muted.TLabel").pack(side="left", padx=(6, 0))
-
-        # ---- 分隔：下面是场景级配置 ----
-        ttk.Separator(box, orient="horizontal").grid(
-            row=5, column=0, columnspan=2, sticky="ew", padx=10, pady=(6, 2))
-
-        # ---- 集合显示（v0.10.0 的隐藏集合）----
-        #
-        # 勾选＝渲染时**显示**，取消勾选＝渲染时隐藏。底层存的是 hidden 列表，
-        # 语义相反，只在界面边界用 hidden_from_checks/checks_from_hidden 转一次
-        # （别去反转存储结构：断点签名与 driver 都按 hidden 解释它）。
-        # 位置：跟着场景走 —— 集合本来就是场景级的，放挂机选项下面没有道理。
-        coll_row = ttk.Frame(box)
-        coll_row.grid(row=6, column=0, columnspan=2, sticky="ew", padx=8, pady=2)
-        coll_row.columnconfigure(1, weight=1)
-        ttk.Label(coll_row, text="集合显示").grid(row=0, column=0, sticky="nw", **pad)
-        self.collections_box = ttk.Frame(coll_row)
-        self.collections_box.grid(row=0, column=1, sticky="ew")
-        self.collections_hint = ttk.Label(
-            self.collections_box, text="读取工程配置后出现；勾选＝渲染时显示",
-            style="Muted.TLabel")
-        self.collections_hint.pack(anchor="w")
-        self._collection_vars = {}       # 集合名 -> BooleanVar（True＝显示）
-
-        info = ttk.Frame(box)
-        info.grid(row=7, column=0, columnspan=2, sticky="ew", padx=8, pady=(2, 6))
-        self.btn_inspect = ttk.Button(info, text="读取工程配置", width=14,
-                                      command=self.on_inspect)
-        self.btn_inspect.pack(side="left")
-        self.lbl_inspect = ttk.Label(info, text="选好工程后会自动读一次（引擎/采样/"
-                                                "分辨率/帧范围/输出路径）",
-                                     style="Muted.TLabel")
-        self.lbl_inspect.pack(side="left", padx=10)
-
-        # ---- 控制条 ----
-        bar = ttk.Frame(root)
-        bar.grid(row=1, column=0, sticky="ew", padx=8, pady=4)
-        self.btn_start = ttk.Button(bar, text="开始渲染", style="Accent.TButton",
-                                    command=self.on_start)
-        self.btn_start.pack(side="left")
-        self.btn_stop = ttk.Button(bar, text="停止", command=self.on_stop,
-                                   state="disabled")
-        self.btn_stop.pack(side="left", padx=6)
-        ttk.Button(bar, text="打开输出目录", command=self.open_output_dir).pack(side="left")
-        # 渲染中**禁用**：中途删断点，内存态要到下一帧完成才补写，这个窗口期里
-        # 崩溃会把已完成帧的进度全部丢掉
-        self.btn_clear_state = ttk.Button(bar, text="清空断点",
-                                          command=self.clear_state)
-        self.btn_clear_state.pack(side="left", padx=6)
-        ttk.Button(bar, text="清空日志", command=self.clear_log).pack(side="left")
-        # 队列是 v0.10.0 的能力，0.9.1 的单页布局里没有它的位置 —— 先做成独立窗口，
-        # 等布局定稿再决定是收进主窗口还是留成工具窗，逻辑不用重写。
-        self.btn_queue = ttk.Button(bar, text="渲染队列…", command=self.open_queue)
-        self.btn_queue.pack(side="left", padx=(6, 0))
-        self.lbl_state = ttk.Label(bar, text="", style="Muted.TLabel")
-        self.lbl_state.pack(side="right")
-
-        # ---- 进度 ----
-        prog = ttk.LabelFrame(root, text="进度")
-        prog.grid(row=2, column=0, sticky="nsew", padx=8, pady=4)
-        prog.columnconfigure(0, weight=1)
-        prog.rowconfigure(2, weight=1)
-
-        self.pb = ttk.Progressbar(prog, orient="horizontal", mode="determinate",
-                                  maximum=100)
-        self.pb.grid(row=0, column=0, columnspan=2, sticky="ew", padx=6, pady=(6, 2))
-        # 状态与 ETA **合成一行**（曾经 ETA 是右侧另贴的一个右对齐 Label：
-        # 它没有权重、宽度随文字变，长起来会往左顶、和状态文字叠在一起 —— 界面会错乱）。
-        # 现在只有这一个 Label，整行 left 对齐，`_refresh` 把两段文字拼起来塞进去。
-        self.lbl_status = ttk.Label(prog, text="就绪", anchor="w", justify="left")
-        self.lbl_status.grid(row=1, column=0, columnspan=2, sticky="ew", padx=6)
-
-        # ⚠️ `wrap="none"` 会让长行（Windows 路径动辄上百字符）**直接被右边缘裁掉**，
-        #    而这里只有竖向滚动条，横着看不到 —— 出错时最关键的那行往往就是被裁的那行。
-        #    `wrap="word"` 实测两件事都做到了：中文/英文按词换行；单个超长 token（路径）
-        #    也会在控件边界处断开（`tmp_probe/probe_wrap.py` 对照过三种模式）。
-        self.txt = tk.Text(prog, height=12, wrap="word", state="disabled",
-                           font=("Consolas", 9), relief="flat",
-                           **theme.log_widget_colors())
-        self.vs = ttk.Scrollbar(prog, orient="vertical", command=self.txt.yview)
-        self._sb_style = theme.SCROLL_STYLE
-        self.txt.configure(yscrollcommand=self._on_log_scroll)
-        self.txt.grid(row=2, column=0, sticky="nsew", padx=(6, 0), pady=6)
-        self.vs.grid(row=2, column=1, sticky="ns", pady=6)
-
-        # ---- 底部说明 ----
-        ttk.Label(root, text="渲染走 `blender -b` 无头模式，不改动你的 .blend；"
-                             "崩溃或停止后再次开始即可从断点继续。",
-                  style="Muted.TLabel").grid(row=3, column=0, sticky="w",
-                                             padx=10, pady=(0, 8))
-
-        # 段行的初始值取自 `FormModel` 的默认（**唯一来源**，别在这里再写一份 "1"/"250"）
-        self._set_segments(self.form.segments)
 
     # ---------------- 帧段（多段不连续的序列帧） ----------------
     def _add_segment_row(self, seg, focus=False):
@@ -670,13 +336,6 @@ class App(object):
         self._frame_preview = frames
         self.lbl_frames.configure(text=text, style="OK.TLabel" if ok else "Warn.TLabel")
 
-    def _on_seg_box_resize(self, event):
-        """帧范围那块变宽/变窄 → 跟着调回显的折行宽度，保证它永远不被右边缘裁掉。
-
-        只设 `wraplength`（idempotent），不去改父容器尺寸，所以不会和布局互相触发。
-        """
-        self.lbl_frames.configure(wraplength=max(320, event.width - 8))
-
     def on_add_segment(self):
         """「＋ 添加一段」：新起一行并把光标放进去 —— 加完直接输。"""
         self._add_segment_row(new_segment(), focus=True)
@@ -750,22 +409,6 @@ class App(object):
         elif old and old != self.v_blender.get():
             self._log("Blender 改为：%s" % self.v_blender.get())
 
-    def pick_blend(self):
-        path = filedialog.askopenfilename(
-            title="选择 .blend 工程",
-            filetypes=[("Blender 工程", "*.blend"), ("所有文件", "*.*")])
-        if path:
-            self.v_blend.set(path)
-            if not self.v_output.get():
-                self.v_output.set(FormModel.complete_output("", path))
-            self.on_inspect()             # 选完立刻把工程里的渲染配置读出来
-
-    def maybe_inspect(self):
-        """手填/粘贴路径后失焦时也试着读一次（同一个工程不重复读）。"""
-        p = self.v_blend.get().strip()
-        if p and os.path.exists(p) and p != self._inspected_path:
-            self.on_inspect()
-
     # ---------------- 读取工程里的渲染配置 ----------------
     def on_inspect(self):
         if self._inspecting or self.prog.running:
@@ -817,23 +460,21 @@ class App(object):
         self._scene_info = info
         names = scene_names(info)
         active = info.get("scene") or ""
-        if getattr(self, "_ui_v2", False):
-            self.lbl_current.configure(
-                text=os.path.basename(info.get("blend") or "") or "未选择工程")
+        self.lbl_current.configure(
+            text=os.path.basename(info.get("blend") or "") or "未选择工程")
         # 顶层字段就是「激活场景」那一份，直接拿来填表单
         self._fill_from_detail(info, active)
         # v2：读取完成后把真实参数写回队列快照。⚠️ 必须放在 _fill_from_detail
         # **之后** —— 曾经放在前面，_collect_form 收集的是还没填充的旧表单，
         # to_config 直接报错，队列快照永远是占位的「1 帧」（P-11）
-        if getattr(self, "_ui_v2", False):
-            cid = getattr(self, "_queue_current_id", None)
-            if cid:
-                self._collect_form()
-                cfg, errors, _warns = self.form.to_config()
-                if not errors:
-                    queue_store.update_config(
-                        cid, cfg, (self.v_blender.get() or "").strip())
-                self._queue_refresh()
+        cid = getattr(self, "_queue_current_id", None)
+        if cid:
+            self._collect_form()
+            cfg, errors, _warns = self.form.to_config()
+            if not errors:
+                queue_store.update_config(
+                    cid, cfg, (self.v_blender.get() or "").strip())
+            self._queue_refresh()
 
         res = info.get("resolution") or [0, 0]
         self.lbl_inspect.configure(
@@ -855,9 +496,8 @@ class App(object):
         fields = fields_from_detail(detail, self.v_blend.get().strip())
         # v2 默认输出：不取工程里设的路径，按「工程目录\output\当日日期\工程名_####」生成
         # —— 每天渲的自动归档，不覆盖前一天；带工程名，同一天多工程不冲突
-        if getattr(self, "_ui_v2", False):
-            fields["output"] = self._default_output_for(
-                fields.get("blend") or self.v_blend.get().strip())
+        fields["output"] = self._default_output_for(
+            fields.get("blend") or self.v_blend.get().strip())
         segs = self._read_segments() or [new_segment()]
         for key in ("start", "end", "step"):
             if key in fields:
@@ -962,31 +602,6 @@ class App(object):
         return hidden_from_checks(names, checked)
 
     # ---------------- 渲染队列（v0.10.0 的能力） ----------------
-    def open_queue(self):
-        """打开渲染队列窗口。单例：已经开着就提到前面。"""
-        win = getattr(self, "_queue_win", None)
-        if win is not None and win.winfo_exists():
-            win.refresh()
-            win.lift()
-            win.focus_force()
-            return
-        self._queue_win = QueuePanel(self)
-
-    def add_current_to_queue(self):
-        """把当前表单的快照加入队列。配置不完整就拒绝，不存半成品快照。"""
-        self._collect_form()
-        cfg, errors, warns = self.form.to_config()
-        for w in warns:
-            self._log("! %s" % w)
-        if errors:
-            messagebox.showerror("配置有问题", "\n".join("· " + e for e in errors))
-            return None
-        # 注意 add() 返回的是 (队列 dict, 新项)，不是单项本身
-        q, item = queue_store.add(cfg, (self.form.blender or "").strip())
-        self._log("已加入队列：%s（队列共 %d 项）"
-                  % (os.path.basename(cfg.blend), len(q.get("items") or [])))
-        return item
-
     def apply_queue_item(self, item):
         """把某个队列项的快照铺回表单（用户检查 / 手工改 / 跑之前）。"""
         fm = FormModel.from_config(item.get("config") or {},
@@ -1098,33 +713,6 @@ class App(object):
             text="%d 项 · 共 %d 帧%s" % (len(items), total,
                                          "　·　队列正在跑" if running else ""))
 
-    def run_queue(self, panel=None):
-        """按队列顺序逐项渲染。每项用自己的快照与断点。"""
-        if self.prog.running:
-            messagebox.showinfo("正在渲染", "当前任务还没跑完，先等它结束或点「停止」。")
-            return
-        # v2：用户手改了选中项的参数 → 先写回快照再跑，否则改动会被旧快照覆盖（P-13）
-        if getattr(self, "_ui_v2", False):
-            item = self._selected_queue_item()
-            if item:
-                self._collect_form()
-                cfg, errors, _w = self.form.to_config()
-                if not errors:
-                    queue_store.update_config(
-                        item["id"], cfg, (self.v_blender.get() or "").strip())
-        q = queue_store.load() or {}
-        items = [i for i in (q.get("items") or []) if i.get("status") != "done"]
-        if not items:
-            messagebox.showinfo("队列是空的", "先「＋ 添加工程」，再来跑。")
-            return
-        self._queue_plan = list(items)
-        self._queue_pos = 0
-        self._queue_active = True
-        self._queue_win = panel or getattr(self, "_queue_win", None)
-        self._queue_pos_text = "队列第 1/%d 项" % len(items)
-        self._log("队列开始：共 %d 项，按顺序逐项渲染" % len(items))
-        self._run_next_queue_item()
-
     def _run_next_queue_item(self):
         plan = getattr(self, "_queue_plan", [])
         action = next_queue_action(
@@ -1187,12 +775,7 @@ class App(object):
             self.root.after(200, self._queue_step)
 
     def _queue_refresh(self):
-        if getattr(self, "_ui_v2", False):
-            self._refresh_queue_tree()
-            return
-        win = getattr(self, "_queue_win", None)
-        if win is not None and win.winfo_exists():
-            win.refresh()
+        self._refresh_queue_tree()
 
     def _update_scene_combo(self, names, active):
         """场景下拉：只有一个场景时只显示名字，多个时可切换。"""
@@ -1294,23 +877,6 @@ class App(object):
         self.txt.configure(state="normal")
         self.txt.delete("1.0", "end")
         self.txt.configure(state="disabled")
-
-    def _on_log_scroll(self, first, last):
-        """日志滚动条的"看得见/看不见"切换（Text 的 `yscrollcommand` 回调）。
-
-        内容装得下时 ttk 会把滑块拉满整条槽 —— 一条 10px 的亮灰长条就会常驻在日志右边，
-        跟正文抢注意力。这里按可见范围在两套**杆宽一致**的样式之间切：
-        装得下 → `Flat.`（滑块与槽同色，等于看不见）；溢出了 → 正常样式（滑块回来）。
-
-        ⚠️ 不能改成"把滚动条控件藏起来"：一藏日志就宽出 10px，`wrap="word"` 立刻重新
-        折行，行数一变又会反过来改变"要不要藏"的判定 —— 会来回闪。换样式不动布局。
-        """
-        self.vs.set(first, last)
-        idle = float(first) <= 0.0 and float(last) >= 1.0
-        want = theme.SCROLL_FLAT_STYLE if idle else theme.SCROLL_STYLE
-        if want != self._sb_style:
-            self._sb_style = want
-            self.vs.configure(style=want)
 
     # ---------------- 启动 / 停止 ----------------
     # ---------------- 开机自启 / 任务存档 ----------------
@@ -2089,13 +1655,7 @@ class App(object):
         if value != getattr(self, "_pb_value", None):
             self._pb_value = value
             self.pb["value"] = value
-        if getattr(self, "_ui_v2", False):
-            self._refresh_v2_status(p)
-            return
-        # 旧界面：状态 · ETA · 单帧 全在一行
-        tail = " · ".join(x for x in (p.eta_text(), p.per_frame_text()) if x)
-        text = p.status_text()
-        self.lbl_status.configure(text=("%s　|　%s" % (text, tail)) if tail else text)
+        self._refresh_v2_status(p)
 
     def _set_text(self, widget, text):
         """只在文字真的变了才 configure —— 避免 80ms 心跳里无谓的重绘。
@@ -2137,8 +1697,6 @@ class App(object):
         else:
             text = ""                          # v2：没有断点就不占状态行
         self._state_text = text
-        if not getattr(self, "_ui_v2", False):
-            self.lbl_state.configure(text=text or "断点：无")
 
     def _log(self, text):
         self.log.add(text)
@@ -2162,159 +1720,6 @@ class App(object):
         self._inspected_path = blend      # 假工程，别真去调 Blender 读配置
         self.lbl_state.configure(text="demo 模式：用假 Blender 模拟 6 帧（分 1-4、9-10 两段）")
         self.root.after(300, self.on_start)
-
-
-class QueuePanel(tk.Toplevel):
-    """渲染队列窗口：多工程顺序渲染的清单。
-
-    为什么先做成独立窗口，而不是塞进主界面：
-    0.9.1 的单页布局里没有它的位置，而「布局到底怎么改」还没定。
-    独立窗口的好处是，布局阶段既可以把它收进主窗口、也可以留成工具窗，
-    **逻辑一行不用重写** —— 这也是整个迁移的策略：先把功能接通，再谈摆在哪。
-    """
-
-    COLS = (("name", "工程", 330), ("frames", "帧", 150), ("status", "状态", 70))
-
-    def __init__(self, app):
-        super().__init__(app.root)
-        self.app = app
-        self.title("渲染队列")
-        self.transient(app.root)
-        self.geometry("700x440")
-        # 620 是按钮条的安全下限：显式 width 后总宽约 530px，留 90px 余量，
-        # 用户拖窄窗口也不会再把某个按钮压没
-        self.minsize(620, 320)
-
-        body = ttk.Frame(self)
-        body.pack(fill="both", expand=True, padx=10, pady=(10, 4))
-        self.tree = ttk.Treeview(body, columns=[c[0] for c in self.COLS],
-                                 show="headings", selectmode="browse")
-        for key, title, width in self.COLS:
-            self.tree.heading(key, text=title)
-            self.tree.column(key, width=width,
-                             anchor="center" if key == "status" else "w")
-        sb = ttk.Scrollbar(body, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=sb.set)
-        self.tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-        self.tree.bind("<Double-1>", self._on_activate)
-
-        bar = ttk.Frame(self)
-        bar.pack(fill="x", padx=10, pady=(0, 4))
-        # ⚠️ 每个按钮都必须显式 width。ttk 在 clam 主题下不设 width 时，请求宽度
-        # **恒为 103px，与文字长短无关**（实测：「移除」和「加入当前配置」都是 103）。
-        # 7 个按钮 = 751px > 窗口 680px，pack 会把**最后分配的那个**压成 32px，
-        # 「跑队列」就这么整个消失了 —— 剩下一个没文字的空按钮，看着像坏了。
-        # 显式 width 之后总宽约 530px，留足余量。
-        ttk.Button(bar, text="加入当前配置", width=13,
-                   command=self.on_add).pack(side="left")
-        ttk.Button(bar, text="移除", width=5, command=self.on_remove).pack(
-            side="left", padx=(6, 0))
-        ttk.Button(bar, text="上移", width=5,
-                   command=lambda: self.on_move(-1)).pack(
-            side="left", padx=(6, 0))
-        ttk.Button(bar, text="下移", width=5,
-                   command=lambda: self.on_move(1)).pack(
-            side="left", padx=(6, 0))
-        ttk.Button(bar, text="清空", width=5, command=self.on_clear).pack(
-            side="left", padx=(6, 0))
-        ttk.Button(bar, text="关闭", width=5, command=self.destroy).pack(
-            side="right")
-        self.btn_run = ttk.Button(bar, text="跑队列", width=7,
-                                  style="Accent.TButton", command=self.on_run)
-        self.btn_run.pack(side="right", padx=(0, 6))
-
-        self.status = ttk.Label(self, text="", style="Muted.TLabel")
-        self.status.pack(fill="x", padx=12, pady=(0, 8))
-
-        self.refresh()
-
-    # ---------- 数据 ----------
-    def items(self):
-        q = queue_store.load() or {}
-        return q.get("items") or []
-
-    def selected_id(self):
-        sel = self.tree.selection()
-        return sel[0] if sel else None
-
-    def refresh(self):
-        keep = self.selected_id()
-        for iid in self.tree.get_children():
-            self.tree.delete(iid)
-        for i, item in enumerate(self.items(), 1):
-            cfg = item.get("config") or {}
-            name = os.path.basename(cfg.get("blend") or "") or "（空）"
-            frames = cfg.get("frames") or []
-            if not frames:
-                span = "—"
-            elif len(frames) == 1:
-                span = "第 %d 帧" % frames[0]
-            else:
-                span = "%d-%d · %d 帧" % (min(frames), max(frames), len(frames))
-            status = item.get("status") or "pending"
-            self.tree.insert(
-                "", "end", iid=item.get("id"),
-                values=("%d. %s" % (i, name), span,
-                        QUEUE_STATUS_TEXT.get(status, status)))
-        if keep and self.tree.exists(keep):
-            self.tree.selection_set(keep)
-        n = len(self.items())
-        running = bool(getattr(self.app, "_queue_active", False))
-        self.status.configure(
-            text="共 %d 项%s　·　双击一项可载入表单检查" % (
-                n, "　·　队列正在跑" if running else ""))
-        self.btn_run.configure(state="disabled" if running else "normal")
-
-    # ---------- 动作 ----------
-    def _on_activate(self, _event=None):
-        iid = self.selected_id()
-        if not iid:
-            return
-        item = next((x for x in self.items() if x.get("id") == iid), None)
-        if item:
-            self.app.apply_queue_item(item)
-
-    def on_add(self):
-        item = self.app.add_current_to_queue()
-        if item:
-            self.refresh()
-            if self.tree.exists(item["id"]):
-                self.tree.selection_set(item["id"])
-
-    def on_remove(self):
-        iid = self.selected_id()
-        if not iid:
-            return
-        queue_store.remove(iid)
-        self.refresh()
-
-    def on_move(self, delta):
-        iid = self.selected_id()
-        if not iid:
-            return
-        queue_store.move(iid, delta)
-        self.refresh()
-        if self.tree.exists(iid):
-            self.tree.selection_set(iid)
-
-    def on_clear(self):
-        n = len(self.items())
-        if not n:
-            return
-        if messagebox.askokcancel("清空队列", "把队列里的 %d 项全部删掉？" % n,
-                                  parent=self):
-            queue_store.clear()
-            self.refresh()
-
-    def on_run(self):
-        self.app.run_queue(self)
-
-    def destroy(self):
-        # 别让 app 留着一个已销毁的窗口引用（下次 open_queue 会拿它 winfo_exists）
-        if getattr(self.app, "_queue_win", None) is self:
-            self.app._queue_win = None
-        super().destroy()
 
 
 def run_gui(demo=False, cmd_factory=None, preset_blend=None, autostart_mode=False):
