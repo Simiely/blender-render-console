@@ -21,11 +21,13 @@ r"""读取 .blend 里**已有的**渲染配置。
 ⚠️ 已知代价：读一次就要启动一次 Blender。所以界面是"选文件/点按钮才读"，不做定时轮询。
 """
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
+import time
 
 from .core import normalise_output_template
 
@@ -175,12 +177,98 @@ def script_path():
     return path
 
 
-def read_blend_info(blender_exe, blend, timeout=180, keep_script=False):
-    """读一个 .blend 的渲染配置。返回 dict；失败时 dict 里带 `error`。"""
+# ---------------- 读配置缓存（P1-4） ----------------
+# 读一次要起一次无头 Blender（实测小工程 ~2s，大工程几十秒）。用户在队列里
+# 反复切换同一批工程时会白等很多次 —— 工程没变就该秒回。
+# 失效判据必须同时含 **mtime(ns) + size + blender 路径**：只比 mtime 会在
+# "解压覆盖但保留时间戳"的场景下读到旧配置；不认 blender 路径则换了版本还读旧结果。
+CACHE_VERSION = 1
+CACHE_SUBDIR = ("blender-render-console", "inspect-cache")
+
+
+def cache_dir():
+    """缓存目录：程序目录下 `blender-render-console/inspect-cache/`。"""
+    from . import layout
+    d = os.path.join(layout.app_dir(), *CACHE_SUBDIR)
+    try:
+        os.makedirs(d, exist_ok=True)
+    except OSError:
+        return None
+    return d
+
+
+def _cache_key(blender_exe, blend):
+    try:
+        st = os.stat(blend)
+    except OSError:
+        return None
+    raw = "|".join((
+        str(CACHE_VERSION),
+        os.path.abspath(blender_exe).lower(),
+        os.path.abspath(blend).lower(),
+        str(st.st_mtime_ns),
+        str(st.st_size),
+    ))
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:20]
+
+
+def _cache_read(blender_exe, blend):
+    """命中返回 info dict，未命中/损坏返回 None（绝不抛）。"""
+    key = _cache_key(blender_exe, blend)
+    d = cache_dir()
+    if not key or not d:
+        return None
+    path = os.path.join(d, key + ".json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        if data.get("key") != key:
+            return None
+        info = data.get("info")
+        return info if isinstance(info, dict) and info.get("ok") else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def _cache_write(blender_exe, blend, info):
+    """写缓存（原子）；任何失败静默 —— 缓存坏了不该影响读取。"""
+    key = _cache_key(blender_exe, blend)
+    d = cache_dir()
+    if not key or not d or not info or not info.get("ok"):
+        return
+    path = os.path.join(d, key + ".json")
+    tmp = path + ".tmp"
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            json.dump({"key": key, "saved_at": int(time.time()), "info": info},
+                      f, ensure_ascii=False)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+        except OSError:
+            pass
+
+
+def read_blend_info(blender_exe, blend, timeout=180, keep_script=False,
+                    use_cache=False):
+    """读一个 .blend 的渲染配置。返回 dict；失败时 dict 里带 `error`。
+
+    `use_cache=True` 时先查缓存（同一工程 + 同一 blender + 文件未改动 → 秒回），
+    读到新结果后写回缓存。用户点「读取配置」按钮应传 `False` 强制重读。
+    """
     if not blend or not os.path.exists(blend):
         return {"ok": False, "error": "工程文件不存在：%s" % blend}
     if not blender_exe or not os.path.exists(blender_exe):
         return {"ok": False, "error": "blender.exe 不存在：%s" % blender_exe}
+
+    if use_cache:
+        hit = _cache_read(blender_exe, blend)
+        if hit is not None:
+            hit = dict(hit)
+            hit["from_cache"] = True
+            return hit
 
     drv = script_path()
     cmd = [blender_exe, "-b", blend, "-P", drv, "--python-exit-code", "1"]
@@ -206,6 +294,9 @@ def read_blend_info(blender_exe, blend, timeout=180, keep_script=False):
         tail = "\n".join(out.strip().splitlines()[-6:])
         return {"ok": False, "error": "没能读到工程配置，Blender 最后几行输出：\n%s" % tail}
     info["stdout_tail"] = "\n".join(out.strip().splitlines()[-3:])
+    # 读到成功结果就更新缓存（含「强制重读」）—— 否则强制重读得到的新配置
+    # 反而留不进缓存，下次自动读又回到旧结果。
+    _cache_write(blender_exe, blend, info)
     return info
 
 

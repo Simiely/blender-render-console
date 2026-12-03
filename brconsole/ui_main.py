@@ -84,7 +84,7 @@ def _hidden_controls(app):
 
 def _wire(app):
     """P3：把命令接到 App 的现有方法上。队列（P4）和程序设置（P5）另做。"""
-    app.btn_inspect.config(command=app.on_inspect)
+    app.btn_inspect.config(command=lambda: app.on_inspect(force=True))
     app.cmb_scene.bind("<<ComboboxSelected>>", lambda _e: app.on_scene_change())
     app.cmb_format.bind("<<ComboboxSelected>>", lambda _e: app._on_format_changed())
     app.cmb_retry.bind("<<ComboboxSelected>>", lambda _e: app._sync_retry_note())

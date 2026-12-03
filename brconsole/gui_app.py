@@ -410,7 +410,8 @@ class App(object):
             self._log("Blender 改为：%s" % self.v_blender.get())
 
     # ---------------- 读取工程里的渲染配置 ----------------
-    def on_inspect(self):
+    def on_inspect(self, force=False):
+        """`force=True` 跳过缓存强制重读（用户点「读取配置」按钮时用）。"""
         if self._inspecting or self.prog.running:
             return                        # 渲染中别去抢 Blender
         blend = self.v_blend.get().strip()
@@ -435,12 +436,14 @@ class App(object):
         self.lbl_inspect.configure(text="正在读取工程配置…", style="Muted.TLabel")
         self.log.add("读取工程配置：%s（一次会把工程里所有场景都读出来）"
                      % os.path.basename(blend))
-        threading.Thread(target=self._inspect_worker, args=(blender, blend),
+        threading.Thread(target=self._inspect_worker, args=(blender, blend, force),
                          daemon=True).start()
 
-    def _inspect_worker(self, blender, blend):
+    def _inspect_worker(self, blender, blend, force=False):
         try:
-            info = read_blend_info(blender, blend, timeout=300)
+            # 自动读（加工程/命令行带工程）先吃缓存；按钮强制重读。
+            info = read_blend_info(blender, blend, timeout=300,
+                                   use_cache=not force)
         except Exception as e:
             info = {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
         self.q.put(("__inspect__", info))
@@ -448,6 +451,9 @@ class App(object):
     def _apply_inspect(self, info):
         self._inspecting = False
         self.btn_inspect.configure(state="normal")
+        if info and info.get("ok") and info.get("from_cache"):
+            # 必须说出来：用户看到"秒回"要知道是缓存，工程改了却没重读才不至于困惑
+            self.log.add("（配置来自缓存 —— 工程未改动；点「读取配置」可强制重读）")
         if not info or not info.get("ok"):
             msg = (info or {}).get("error", "未知错误")
             self.lbl_inspect.configure(text="读取失败（可手填下面的参数）",
