@@ -2,6 +2,20 @@
 
 本项目遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased] - 2026-12-04
+
+**仓库治理与文档基线（无产品代码变更）**
+
+- repo-kit 2.7.0 / 规范 2.1.3 → repo-kit 2.10.0 / 规范 3.0.0；`schema/taxonomy.json`
+  词表版本对齐并扩展 topics（packaging / tkinter / windows / testing / process /
+  observability / architecture / persistence 等）。
+- 77 条关键坑拆为 `docs/pitfalls/` 下独立页（`kind: pitfall`），新增
+  `metrics/pitfalls.json` 计数表与生成索引 `docs/_generated/pitfalls.md`；
+  `rules/关键坑.md` 收敛为短索引页。
+- README/AGENTS 数字校准：版本 v0.20.1、单测 601 条、关键坑 77 条；README
+  补齐 v0.13–0.20 能力摘要，修正存档目录（程序目录，v0.13.1 起）与系统盘写满的过强表述。
+- CI checkout 补 `fetch-depth: 0`（为后续变更集/co-change 检查留出 git 历史）。
+
 ## [0.20.1] - 2026-12-03
 
 **渲完的项下次启动时移出队列** —— 队列是待办清单，不是历史记录。

@@ -1,0 +1,464 @@
+{
+  "docs.pitfalls.001-blender-5-progress-format": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.002-blender-remaining-not-total": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.003-first-frame-eta-baseline": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.004-flush-stdout-lines": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.005-python-exit-code": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.006-reg-exe-blacklisted": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.007-msi-service-unavailable": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.008-tkinter-sidecar-dll-bundle": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.009-output-path-hash-replacement": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.010-engine-enum-not-capability": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.011-per-frame-retry-accounting": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.012-stdout-split-on-cr": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.013-ttk-clam-theme-first": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.014-tkinter-background-thread-events": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.015-bootstrap-before-gui-import": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.016-blender-tmp-default-path": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.017-pyinstaller-source-not-on-disk": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.018-pyinstaller-datas-order": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.019-tkinter-tcl-tree": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.020-icon-scaling-per-size": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.021-ctypes-argtypes-win32": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.022-exe-vs-window-icon": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.023-cp936-console-symbols": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.024-silent-exception-needs-trace": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.025-windowed-no-stderr": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.026-bat-as-subprocess-target": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.027-cross-process-timing-assertions": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.028-win32-resource-absolute-path": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.029-scene-activation-verify": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.030-double-slash-blend-relative": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.031-dropdown-single-source": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.032-crash-resume-reverse-design": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.033-archive-full-task-definition": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.034-autostart-hkcu-path-check": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.035-ui-switch-not-wired": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.036-absolutize-paths-at-config-time": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.037-run-key-260-char-limit": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.038-failure-vs-crash-retry": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.039-unlimited-restart-defaults": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.040-system-drive-full-watermark": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.041-architecture-metrics-first-number": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.042-stub-verification-must-verify": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.043-coupling-read-edge-set": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.044-fake-vs-real-constant-drift": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.045-fallback-docstring-verify": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.046-research-before-solution": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.047-tkinter-dynamic-grid-rows": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.048-text-wrap-none-clips": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.049-int-or-default-zero": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.050-single-expansion-primitive": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.051-blender-action-fcurves": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.052-ttk-image-gc": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.053-ttk-style-options-silent": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.054-clam-scrollbar-arrowsize": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.055-reset-single-source": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.056-dead-field-no-consumer": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.057-cancel-vs-crash-accounting": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.058-payload-priority-rule": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.059-output-format-depth-runtime": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.060-module-name-stdlib-shadow": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.061-task-signature-new-fields": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.062-demo-must-not-touch-real-store": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.063-frozen-apply-env-before-tkinter": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.064-cycles-device-two-parts": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.065-tkinter-after-heartbeat-finally": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.066-form-reload-preserve-edits": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.067-ui-legacy-name-inverted": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.068-config-dir-with-migration": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.069-list-backfill-on-start": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.070-file-length-not-split-signal": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.071-windowed-crashlog-hooks": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.072-duplicate-method-override": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.073-remove-ui-five-things": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.074-freeze-source-during-build": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.075-inspect-cache-key": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.076-new-config-field-three-places": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  },
+  "docs.pitfalls.077-ui-state-machine-wiring": {
+    "exposure": 0,
+    "adopted": 0,
+    "incidents": 0,
+    "false_positives": 0
+  }
+}

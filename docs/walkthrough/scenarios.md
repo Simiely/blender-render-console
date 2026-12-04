@@ -14,6 +14,9 @@ related: []
 ---
 # 走查素材剧本 + 覆盖矩阵（走查步骤 2 产出）
 
+> **当前对应坑位**（历史正文保持原样，仅加入口）：[P-027](../pitfalls/027-cross-process-timing-assertions.md)、[P-029](../pitfalls/029-scene-activation-verify.md)、[P-032](../pitfalls/032-crash-resume-reverse-design.md)、[P-051](../pitfalls/051-blender-action-fcurves.md)、[P-062](../pitfalls/062-demo-must-not-touch-real-store.md)
+
+
 > 素材全部基于 `capabilities.md` 的真实入口生成；覆盖的 C-ID 必须存在于该清单。
 > 等级按 SKILL B1：L1 单链直通 / L2 多步往返 / L3 误操作恢复 / L4 状态机长链 /
 > L5 并发竞态 / L6 离线重放 / L7 权限矩阵 / L8 边界极限 / L9 故障注入。

@@ -9,7 +9,7 @@ owner: "@simiely"
 topics: [blender, rendering]
 source_type: doc
 source: README.md
-last_reviewed: 2026-11-13
+last_reviewed: 2026-12-04
 related: []
 ---
 # 文档索引
@@ -29,3 +29,8 @@ related: []
 - [第二轮走查报告（UI v2 真机）](walkthrough/report-r2.md)：心跳假死 / 集合手选 / 队列断链三修
 - [代码体检报告](walkthrough/audit-deadcode-r1.md)：死代码清单、模块化取舍与性能优化
 - [长远优化路线图](walkthrough/optimization-roadmap.md)：P0-P3 分级任务清单与实施状态
+
+## 踩坑索引
+
+- [关键坑按主题索引](pitfalls/index.md)：77 条关键坑按主题分组，逐条链到独立页
+- [生成版踩坑索引](_generated/pitfalls.md)：按严重度 / scope / 曝光计数排表（自动生成）

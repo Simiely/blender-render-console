@@ -14,6 +14,9 @@ related: []
 ---
 # 长远优化路线图（稳定性 / 高效性）
 
+> **当前对应坑位**（历史正文保持原样，仅加入口）：[P-041](../pitfalls/041-architecture-metrics-first-number.md)、[P-043](../pitfalls/043-coupling-read-edge-set.md)、[P-070](../pitfalls/070-file-length-not-split-signal.md)
+
+
 > 基线：v0.13.2 · 2026-12-03
 > 方法：读代码 + 实测（导入耗时、落盘规模效应）+ 真机故障复盘（P-15~P-19）
 > 排序原则：**先消灭"静默失败"（用户不知道出了问题），再谈长任务可靠性，最后谈性能与架构**。

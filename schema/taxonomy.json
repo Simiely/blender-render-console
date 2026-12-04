@@ -1,5 +1,5 @@
 {
-  "version": "2.7.0",
+  "version": "2.10.0",
   "name": "blender-render-console",
   "include": [
     "README.md",
@@ -54,7 +54,19 @@
   "topics": [
     "blender",
     "rendering",
-    "quality"
+    "quality",
+    "output",
+    "cli",
+    "gui",
+    "tkinter",
+    "packaging",
+    "windows",
+    "testing",
+    "process",
+    "observability",
+    "architecture",
+    "persistence",
+    "python"
   ],
   "relations": {
     "depends-on": {

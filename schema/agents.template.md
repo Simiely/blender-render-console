@@ -1,7 +1,7 @@
 # AGENTS.md · 项目规则
 
-> 📌 **文档基线**：2026-12-03 · v0.20.0 队列可跑+状态按断点校正 + 降噪 + 读配置缓存；77 条关键坑见 `rules/关键坑.md`
-> 上一基线：2026-11-26 · v0.12.0 最简测试界面（排错用）+ 两类回填缺陷修正（规范 2.1.4）
+> 📌 **文档基线**：2026-12-04 · `0748a5f` · v0.20.1 队列完成项启动时移出 + repo-kit 2.10.0 / 规范 3.0.0 升级；77 条关键坑已拆为 `docs/pitfalls/` 独立页
+> 上一基线：2026-12-03 · v0.20.0 队列可跑+状态按断点校正 + 降噪 + 读配置缓存；77 条关键坑见 `rules/关键坑.md`
 > 再上一基线：2026-11-26 · v0.11.2 视图契约迁移 + 长期维护治理 + 收尾回归
 > 再上一基线：2026-11-25 · `4186344` · v0.11.0 两栏界面重构 + 队列顺序渲染 + demo 存档隔离
 > 更早基线：2026-11-25 · `cfbfcce` · v0.10.0 多工程队列 + 隐藏集合
@@ -28,18 +28,18 @@
 - **版本号唯一来源**：`brconsole/__init__.py` 的 `__version__`（打包时现读，别在别处再写一份）
 - 平台：Windows（bash 走 Git Bash）
 
-## 关键坑（最高频 8 条；完整 64 条见 @rules/关键坑.md）
+## 关键坑（最高频 8 条；完整 77 条见 @rules/关键坑.md 与 docs/pitfalls/）
 
-1. **Blender 5.2 的进度输出格式与 4.x 完全不同**：网上 4.x 的 `Fra:1 Mem:... | Remaining:...` 正则匹配不到任何东西。任何解析改动先跑 `tools/probe_render.py` 对照 `probes/` 的真实样本。
-2. **必须加 `--python-exit-code 1`**：否则 Blender 吞掉脚本异常并返回 0，外层误判"渲染成功"。
-3. **输出路径自己替换 `####`**：`write_still=True` 不替换（6 帧写进同一个名字互相覆盖），`frame_path(frame=f)` 在无 `#` 时还会再追加帧号；渲染后 `os.path.exists` 复核。
-4. **单帧重试额度只在收到该帧 `frame_start` 时 +1，并立刻落盘**：早先"每轮给所有待渲染帧 +1"会让崩溃续跑直接失效（没轮到的帧被扣光额度）。
-5. **"崩溃后接着渲"要反向设计**：强杀/掉电来不及写文件，`autoresume` 默认 True，只有用户主动停止或正常渲完才撤销。
-6. **界面开关必须能"从外部观察到效果"**：建了控件却没人读（坑 35）是本项目最常见的 bug；新增控件先 grep 消费方。
-7. **上游算出来、下游没人接 = 死字段**（坑 56）：grep 只命中生产侧等于没做；测试要断言**结论**，不能只断言**标识**。
-8. **测试替身与真实现的常量表会分叉，且分叉时全绿**（坑 44）：需要一条"逐项相等"的契约用例把它们锁在一起。
+1. **Blender 5.2 的进度输出格式与 4.x 完全不同**：网上 4.x 的 `Fra:1 Mem:... | Remaining:...` 正则匹配不到任何东西。任何解析改动先跑 `tools/probe_render.py` 对照 `probes/` 的真实样本。[全文](docs/pitfalls/001-blender-5-progress-format.md)
+2. **必须加 `--python-exit-code 1`**：否则 Blender 吞掉脚本异常并返回 0，外层误判"渲染成功"。[全文](docs/pitfalls/005-python-exit-code.md)
+3. **输出路径自己替换 `####`**：`write_still=True` 不替换（6 帧写进同一个名字互相覆盖），`frame_path(frame=f)` 在无 `#` 时还会再追加帧号；渲染后 `os.path.exists` 复核。[全文](docs/pitfalls/009-output-path-hash-replacement.md)
+4. **单帧重试额度只在收到该帧 `frame_start` 时 +1，并立刻落盘**：早先"每轮给所有待渲染帧 +1"会让崩溃续跑直接失效（没轮到的帧被扣光额度）。[全文](docs/pitfalls/011-per-frame-retry-accounting.md)
+5. **"崩溃后接着渲"要反向设计**：强杀/掉电来不及写文件，`autoresume` 默认 True，只有用户主动停止或正常渲完才撤销。[全文](docs/pitfalls/032-crash-resume-reverse-design.md)
+6. **界面开关必须能"从外部观察到效果"**：建了控件却没人读（坑 35）是本项目最常见的 bug；新增控件先 grep 消费方。[全文](docs/pitfalls/035-ui-switch-not-wired.md)
+7. **上游算出来、下游没人接 = 死字段**（坑 56）：grep 只命中生产侧等于没做；测试要断言**结论**，不能只断言**标识**。[全文](docs/pitfalls/056-dead-field-no-consumer.md)
+8. **测试替身与真实现的常量表会分叉，且分叉时全绿**（坑 44）：需要一条"逐项相等"的契约用例把它们锁在一起。[全文](docs/pitfalls/044-fake-vs-real-constant-drift.md)
 
-> 完整清单（64 条：ttk 样式 / 打包 / exe / 续跑 / 输出格式位数…）见 @rules/关键坑.md。
+> 完整清单（77 条：ttk 样式 / 打包 / exe / 续跑 / 输出格式位数…）见 [docs/pitfalls/index.md](docs/pitfalls/index.md) 与 @rules/关键坑.md。
 
 ## 约定
 - 命令一律用**绝对路径**调 `blender.exe`，不依赖 PATH
@@ -55,7 +55,7 @@
 # 必须显式指定 openssl 后端，否则 push 报错
 git -c http.sslBackend=openssl push origin main
 
-# 单测（538 条，不依赖 Blender；只用标准库 unittest，**别去装 pytest**）
+# 单测（601 条，不依赖 Blender；只用标准库 unittest，**别去装 pytest**）
 python -m unittest discover -s tests -t tests -p "test_*.py"
 
 # 真机冒烟 7 场景：渲染 → 杀掉 Blender → 续跑 → EEVEE 切换 → 读工程配置 → 「一直重启」A/B → 多场景

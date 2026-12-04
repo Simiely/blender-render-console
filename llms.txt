@@ -13,6 +13,7 @@
 ### reference
 
 - [文档索引](./docs/index.md) — blender-render-console 的文档入口：项目规则、开发环境、变更记录与走查文档。
+- [踩坑索引（按主题）](./docs/pitfalls/index.md) — 77 条关键坑按主题分组的人工索引；每条链接到独立坑页。
 - [能力清单（走查步骤 1 产出）](./docs/walkthrough/capabilities.md) — 按真实入口盘点的能力清单（C-ID），供走查场景覆盖矩阵引用。
 - [走查素材剧本 + 覆盖矩阵（走查步骤 2 产出）](./docs/walkthrough/scenarios.md) — 走查场景与能力覆盖矩阵，逐项列出预期与实际结果。
 
@@ -22,3 +23,83 @@
 - [长远优化路线图（稳定性 / 高效性）](./docs/walkthrough/optimization-roadmap.md) — 按 P0-P3 分级的优化任务清单，每条附实测证据、修法、验收与风险。
 - [33 条链路走查报告（第 1 轮）](./docs/walkthrough/report-r1.md) — 第一轮走查报告：发现、证据与修复结论。
 - [UI v2 真机走查报告（第 2 轮）](./docs/walkthrough/report-r2.md) — v2 界面真机首跑发现的问题、证据链与修复结论（P-16 ~ P-18）。
+
+## Pitfalls
+
+- [必须加 --python-exit-code 1，否则异常被吞成成功](./docs/pitfalls/005-python-exit-code.md) — Blender 脚本抛异常仍返回 0，外层会把失败任务判成渲染成功。
+- [输出路径必须自己替换 ####，两边都不能交给 Blender](./docs/pitfalls/009-output-path-hash-replacement.md) — write_still 不替换 ####，帧号路径方法会重复追加帧号，最终多帧互相覆盖。
+- [指定场景必须回读校验](./docs/pitfalls/029-scene-activation-verify.md) — -S 不存在的场景只打印一行英文、退出码仍是 0，然后照常渲染默认场景。
+- [崩溃后接着渲要反向设计，不能靠崩溃时打标记](./docs/pitfalls/032-crash-resume-reverse-design.md) — 强杀/掉电来不及写文件，只有「默认要续跑、活着报结果才撤销」才可靠。
+- [上游算出来、下游没人接就是死字段](./docs/pitfalls/056-dead-field-no-consumer.md) — scene_ok 只命中生产侧，无效场景继续渲错图，界面报全部完成，存档被删。
+- [新模块名不能撞标准库名](./docs/pitfalls/060-module-name-stdlib-shadow.md) — brconsole/queue.py 遮住标准库 queue，打包后界面起不来，单测全绿。
+- [影响出图内容的字段必须同步进任务签名](./docs/pitfalls/061-task-signature-new-fields.md) — 隐藏集合改了出图内容但没进签名，换集合续跑会混进旧断点的图。
+- [demo/自检绝不能写用户真实存档，存档里的可执行路径不能无条件信任](./docs/pitfalls/062-demo-must-not-touch-real-store.md) — demo 用 python.exe 当假 Blender 并写真实 queue.json，用户之后把 .blend 当脚本执行。
+- [Blender 5.2 的进度输出格式与 4.x 完全不同](./docs/pitfalls/001-blender-5-progress-format.md) — 照抄 4.x 的 Fra/Mem/Remaining 正则，在 5.2 上匹配不到任何行，进度与 ETA 全部失效。
+- [驱动脚本的每个输出行都要 flush](./docs/pitfalls/004-flush-stdout-lines.md) — -b 模式 stdout 不是行缓冲，不 flush 会让界面看起来永远卡在第一帧。
+- [tkinter sidecar 的 DLL 必须整包收](./docs/pitfalls/008-tkinter-sidecar-dll-bundle.md) — 少收一个依赖 DLL 就报 DLL load failed；_tkinter.pyd 的下划线不能当根级二进制判据。
+- [别拿 RenderSettings.engine 的 enum_items 当能力清单](./docs/pitfalls/010-engine-enum-not-capability.md) — Cycles 是 addon，-b 启动初期枚举里没有它，但直接赋值 CYCLES 是成功的。
+- [单帧重试额度只能在收到该帧 frame_start 时 +1](./docs/pitfalls/011-per-frame-retry-accounting.md) — 每轮给所有待渲染帧 +1 会让没轮到的帧被扣光额度，崩溃续跑直接失效。
+- [读 Blender stdout 要按 \r 切行](./docs/pitfalls/012-stdout-split-on-cr.md) — 采样进度用 \r 原地刷新，只按 \n 切会把整轮进度挤成一行、无法实时解析。
+- [界面耗时操作一律后台线程 + 事件回主线程](./docs/pitfalls/014-tkinter-background-thread-events.md) — 工作线程直接碰控件会随机崩溃或卡死；tkinter 不是线程安全的。
+- [main.py 必须先自举再 import gui](./docs/pitfalls/015-bootstrap-before-gui-import.md) — 先 import gui 会连带 import tkinter，本机没有 tkinter，永远轮不到 tkboot 自举。
+- [打包后 .py 源码不在磁盘上](./docs/pitfalls/017-pyinstaller-source-not-on-disk.md) — PyInstaller 把模块收进 PYZ，_MEIPASS/brconsole/driver.py 不存在，读源码注入会失败。
+- [PyInstaller datas 的元组顺序是（源路径, 目标目录）](./docs/pitfalls/018-pyinstaller-datas-order.md) — Analysis.datas 入参写反仍能构建成功，但运行时文件不落地。
+- [exe 里带 tkinter 要整棵 tcl 目录](./docs/pitfalls/019-tkinter-tcl-tree.md) — 只带 tcl8.6/tk8.6 会缺 dde1.4/reg1.3/tcl8，Tk 初始化中途报错。
+- [ctypes 调 Win32 必须先设 argtypes](./docs/pitfalls/021-ctypes-argtypes-win32.md) — 默认 c_int 签名会在 64 位下截断句柄，报 OverflowError 或参数错误。
+- [控制台符号要挑 cp936 编得出来的](./docs/pitfalls/023-cp936-console-symbols.md) — ✗ ✓ ⚠ 不在 cp936 里，Windows 控制台写 stdout 会抛 UnicodeEncodeError。
+- [静默吞异常的地方必须留痕](./docs/pitfalls/024-silent-exception-needs-trace.md) — except Exception: pass 会把编码错误一起吞掉，渲染失败时一个字都没有。
+- [// 是相对 .blend 目录，不是绝对路径](./docs/pitfalls/030-double-slash-blend-relative.md) — Blender 默认输出路径以 // 开头，会被「Windows 上 / 开头即不存在」规则误丢。
+- [存档要存能重建任务的全部东西，而不是 JobConfig](./docs/pitfalls/033-archive-full-task-definition.md) — blender_exe、分辨率百分比、重试参数不在 JobConfig 里，漏存会让开机任务按默认值跑。
+- [开机自启只写 HKCU，且必须识别登记项指向别处](./docs/pitfalls/034-autostart-hkcu-path-check.md) — exe 挪窝后 Run 项仍指向旧路径，开机拉起的是另一个程序，界面却显示已开启。
+- [界面开关不通电是本项目最容易犯的 bug](./docs/pitfalls/035-ui-switch-not-wired.md) — 控件建了、显示了，但全项目没有一处读它，勾上/取消行为完全一样。
+- [会被另一个进程/时刻使用的路径，一律在配置诞生时绝对化](./docs/pitfalls/036-absolutize-paths-at-config-time.md) — 开机自启进程的 CWD ≠ 用户点开始时，相对输出路径会静默渲到别处。
+- [Run 项的数据值上限 260 个字符](./docs/pitfalls/037-run-key-260-char-limit.md) — 命令行超 260 字符时写入成功但开机不执行；且 Run 项执行时机不保证。
+- [失败与崩溃不能共用同一套自动重试策略](./docs/pitfalls/038-failure-vs-crash-retry.md) — 判据是进程有没有活着报出结果，不是成功还是失败；否则必败任务每次登录白跑。
+- [一直重启要把限次参数默认成不限，但不能删掉兜底](./docs/pitfalls/039-unlimited-restart-defaults.md) — 选了不限次数却留着正数的单帧尝试/无进展阈值，任务会在还能重试时提前结束。
+- [系统盘写满会让机器卡在登录，水位要单独设高](./docs/pitfalls/040-system-drive-full-watermark.md) — 输出目录落在系统盘并写满，pagefile/用户配置/Temp 都写不进去，可能进不去桌面。
+- [测试替身与真实现的常量表会分叉，且分叉时全绿](./docs/pitfalls/044-fake-vs-real-constant-drift.md) — 假 Blender 只有 3 种扩展名、真 driver 有 13 种，TIFF 文件名问题所有假进程测试都验不到。
+- [用户主动停止和真的失败必须分开记账](./docs/pitfalls/057-cancel-vs-crash-accounting.md) — 取消时那一帧没渲完却扣掉尝试额度，连停 3 次后该帧被跳过，还归因到工程/显存。
+- [一个结果载荷被多处解释，必须写下谁优先](./docs/pitfalls/058-payload-priority-rule.md) — ok 与 cancelled 可同时为真，存档/状态栏/通知/关机各自解释，结局互相矛盾。
+- [输出格式的合法位数只能运行时实测，换格式会顺手改位数](./docs/pitfalls/059-output-format-depth-runtime.md) — Cineon 只认 10 位、Iris 只认 8 位；非法位数静默忽略；只设格式不设位数会让位数随缘。
+- [frozen 下 import tkinter 之前必须先挂 _brc](./docs/pitfalls/063-frozen-apply-env-before-tkinter.md) — 新 GUI 入口把 apply_frozen_env 写在 import tkinter 之后，打包后直接 ModuleNotFoundError。
+- [tkinter after 心跳里任何异常都会让界面永久假死](./docs/pitfalls/065-tkinter-after-heartbeat-finally.md) — _poll 中途抛异常就到不了最后的 after，界面冻结而后台继续渲染落盘。
+- [重读配置不能覆盖用户手选](./docs/pitfalls/066-form-reload-preserve-edits.md) — 「集合显示」勾选与 hidden_collections 语义相反；重读工程时无条件重建勾选区，手选被抹回全选。
+- [换配置/存档目录时必须迁移旧用户数据](./docs/pitfalls/068-config-dir-with-migration.md) — 从 %LOCALAPPDATA% 改到程序目录时只改路径常量，用户历史任务会全部「消失」。
+- [windowed 打包后任何「打印异常」都等于人间蒸发](./docs/pitfalls/071-windowed-crashlog-hooks.md) — Tk 回调/线程/未捕获异常默认走 stderr，windowed 没有控制台，用户只看到点了没反应。
+- [同一个方法定义两次，后一份静默覆盖前一份](./docs/pitfalls/072-duplicate-method-override.md) — _apply_form_model 有两份实现，只有被覆盖的那份恢复集合勾选，改界面半天没效果。
+- [打包期间不许改源码，否则版本号会在同一个构建里读到两个值](./docs/pitfalls/074-freeze-source-during-build.md) — 生成 version 文件时读到 0.15.0，自检时源码已改成 0.16.0，资源与自检各说一套。
+- [新增配置字段必须同时改三处，漏掉 from_dict 就是续跑时参数悄悄变了](./docs/pitfalls/076-new-config-field-three-places.md) — JobConfig 字段散在 __init__ 形参、JOB_CONFIG_FIELDS、from_dict 手写列表三处。
+- [有 UI 有数据结构不等于功能接通，查开关变量有没有被置真](./docs/pitfalls/077-ui-state-machine-wiring.md) — 队列能增删排序、推进逻辑也写好了，但 _queue_active 从未置 True，队列只是备忘录。
+- [耦合指标要按边集合读，不能只比计数大小](./docs/pitfalls/043-coupling-read-edge-set.md) — Ce 从 9 到 8 可能只是换了一条边，数量变小不等于依赖变干净。
+- [clam 滚动条的粗细由 -arrowsize 决定](./docs/pitfalls/054-clam-scrollbar-arrowsize.md) — 没有 -width/-thickness；去掉箭头后 arrowsize 直接对应控件宽度。
+- [文件太长不等于要拆分，先分清职责混乱还是历史兼容层](./docs/pitfalls/070-file-length-not-split-signal.md) — gui_legacy 2332 行里约 660 行是回退兼容；近 5 个真 bug 都是接缝问题，与长度无关。
+- [Blender 自带的 Remaining 是帧内剩余，不是队列总剩余](./docs/pitfalls/002-blender-remaining-not-total.md) — 把 sample 行上的 Remaining 当成总 ETA，会给出严重偏小的剩余时间。
+- [首帧必须从 ETA 基线里剔除](./docs/pitfalls/003-first-frame-eta-baseline.md) — 首帧含 shader/kernel 编译预热，计入均值会让 ETA 虚高几十倍。
+- [reg.exe 在黑名单里，不能用注册表探测 Blender](./docs/pitfalls/006-reg-exe-blacklisted.md) — 用 reg.exe 扫注册表找 blender.exe 会被安全策略拦截，探测直接失败。
+- [本机 MSI 服务不可用，别依赖 .msi 安装路线](./docs/pitfalls/007-msi-service-unavailable.md) — msiexec 报 0x80070643，任何 .msi 静默安装（含 python.org 安装包）都走不通。
+- [ttk 深色主题必须先切 clam](./docs/pitfalls/013-ttk-clam-theme-first.md) — Windows 默认 vista 主题会静默忽略背景色配置，只有部分控件变深。
+- [Blender 默认输出路径 /tmp 等于没设置](./docs/pitfalls/016-blender-tmp-default-path.md) — .blend 里 render.filepath 默认是 /tmp，透传会得到不存在的目录。
+- [小图标不能靠等比缩放](./docs/pitfalls/020-icon-scaling-per-size.md) — 256px 图标直接缩到 16px，圆角被抗锯齿吃掉，任务栏里糊成一个圆。
+- [exe 图标与 Tk 窗口图标是两回事](./docs/pitfalls/022-exe-vs-window-icon.md) — icon= 只写 PE 资源，Tk 窗口不会继承，不调 iconbitmap 就显示默认羽毛。
+- [--windowed 的 exe 没有可用的 stderr](./docs/pitfalls/025-windowed-no-stderr.md) — 界面起不来时 windowed exe 表现为进程活着但没窗口，stderr 无处可看。
+- [.bat 可以直接当 subprocess 的 args[0]](./docs/pitfalls/026-bat-as-subprocess-target.md) — CreateProcess 会自动拉起 cmd.exe，但转交路径必须用反斜杠，读计数器别用 set /p。
+- [跨进程的时序断言要能证伪](./docs/pitfalls/027-cross-process-timing-assertions.md) — 「监测到新帧就 kill」的崩溃次数实测在 5~7 浮动，断言次数等于在测调度噪声。
+- [读 Win32 PE 资源前一律先绝对化路径](./docs/pitfalls/028-win32-resource-absolute-path.md) — 相对路径会走 LoadLibrary 搜索序列，CWD 不一定在其中，版本资源读取静默失败。
+- [界面下拉别维护「显示值 / 实际值」两张表](./docs/pitfalls/031-dropdown-single-source.md) — 中文文案表没人引用、界面写裸值表，下拉会直接露出 1/3/5/unlimited。
+- [架构结论必须由脚本量出来，第一个数字一定要怀疑](./docs/pitfalls/041-architecture-metrics-first-number.md) — import 解析器的候选链/一行多 from 两个 bug 都让指标「看着像回事、其实全错」。
+- [打桩验证必须断言打桩真的生效](./docs/pitfalls/042-stub-verification-must-verify.md) — 字符串替换的锚点没匹配会静默空转，测试仍全绿，于是得到假的「这条测试有牙」。
+- [兜底类的文档承诺要对照实现验一遍，并连着下一个环节](./docs/pitfalls/045-fallback-docstring-verify.md) — docstring 说「坏了宁可从头来」，但类型转换在 try 外；blend: null 能过 load 死在下一环。
+- [方案选型先检索再定，第一个想法不等于方案](./docs/pitfalls/046-research-before-solution.md) — 单实例锁第一反应「锁文件 + PID」是反模式，微软推荐命名互斥量。
+- [动态增删的行必须由一处集中重排，不能拿列表长度当网格行号](./docs/pitfalls/047-tkinter-dynamic-grid-rows.md) — 删掉中间段后 len(rows) 与已占用网格行错位，新段落进同一格，屏幕上少一行。
+- [wrap=none 的 Text + 只有竖向滚动条会静默裁掉长行](./docs/pitfalls/048-text-wrap-none-clips.md) — Windows 路径动辄上百字符，出错时最关键的那一行往往正好被裁掉。
+- [int(x or 1) 会把有意义的 0 当成没填](./docs/pitfalls/049-int-or-default-zero.md) — 步长写 int(step or 1)，--step 0 被静默当成 1，方向恰好相反且不报错。
+- [同一个展开规则必须收成一个原语，两条入口都调它](./docs/pitfalls/050-single-expansion-primitive.md) — 帧号展开在 CLI 与界面各写一遍，会慢慢漂开且不报错。
+- [Blender 5.x 的 Action 已经没有 fcurves](./docs/pitfalls/051-blender-action-fcurves.md) — 4.4 起换成 slotted actions，老写法 obj.animation_data.action.fcurves 直接 AttributeError。
+- [ttk image 元素不持有 Python 对象，PhotoImage 被 GC 就画不出来](./docs/pitfalls/052-ttk-image-gc.md) — 复选框尺寸还在、不报错，但一个像素都不画；只有截图能发现。
+- [ttk 样式选项配了不生效也不报错](./docs/pitfalls/053-ttk-style-options-silent.md) — clam 的 Checkbutton 只认 indicatorbackground 等选项，indicatorcolor 从写下起就没生效过。
+- [重置一个对象只能有一份代码，手写清单一定会漏字段](./docs/pitfalls/055-reset-single-source.md) — job_start 手写重置清单漏了 9 个字段，第二次开始会显示上一轮的「已取消 · 完成 3/6 · 用时 1.9s」。
+- [Cycles 的设备是两段信息，单读一段会显示空白](./docs/pitfalls/064-cycles-device-two-parts.md) — scene.cycles.device 只有 CPU/GPU，真正的后端在 compute_device_type。
+- [--ui=legacy 里的 legacy 指的是 v2 新界面](./docs/pitfalls/067-ui-legacy-name-inverted.md) — 参数名与注释是迁移期遗留，语义与字面相反；读代码/改开关前必须真跑两个模式。
+- [界面列表控件必须在启动时从存档回填一次](./docs/pitfalls/069-list-backfill-on-start.md) — Treeview 只在操作后刷新，启动时显示空队列；添加一项却变成两项。
+- [废弃一套界面要连带清掉开关、标记、恒真分支、测试、依赖](./docs/pitfalls/073-remove-ui-five-things.md) — 只删实现文件，--ui 开关/恒真标记/旧测试/Pillow 依赖都还在，会让人以为还能切回。
+- [读配置缓存不能只比 mtime，必须加 size 与工具路径](./docs/pitfalls/075-inspect-cache-key.md) — 解压覆盖保留时间戳、同名替换同秒、换 Blender 版本都会让旧缓存继续命中。

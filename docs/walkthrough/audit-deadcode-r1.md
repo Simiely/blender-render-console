@@ -14,6 +14,9 @@ related: []
 ---
 # 代码体检报告（死代码与模块化）· 第 1 轮
 
+> **当前对应坑位**（历史正文保持原样，仅加入口）：[P-044](../pitfalls/044-fake-vs-real-constant-drift.md)、[P-050](../pitfalls/050-single-expansion-primitive.md)、[P-056](../pitfalls/056-dead-field-no-consumer.md)、[P-060](../pitfalls/060-module-name-stdlib-shadow.md)、[P-070](../pitfalls/070-file-length-not-split-signal.md)、[P-072](../pitfalls/072-duplicate-method-override.md)、[P-073](../pitfalls/073-remove-ui-five-things.md)
+
+
 > 对象：`blender-render-console` v0.13.1（92 个 py / 24,216 行；`brconsole/` 51 文件 12,872 行；tests 5,800 行）
 > 方法：AST 静态分析（定义 vs 全仓库引用，含 tests/tools）+ 逐个人工核实 + 真机上下文
 > 日期：2026-12-03

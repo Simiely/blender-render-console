@@ -14,6 +14,9 @@ related: []
 ---
 # UI v2 真机走查报告（第 2 轮）
 
+> **当前对应坑位**（历史正文保持原样，仅加入口）：[P-047](../pitfalls/047-tkinter-dynamic-grid-rows.md)、[P-048](../pitfalls/048-text-wrap-none-clips.md)、[P-052](../pitfalls/052-ttk-image-gc.md)、[P-062](../pitfalls/062-demo-must-not-touch-real-store.md)、[P-065](../pitfalls/065-tkinter-after-heartbeat-finally.md)、[P-066](../pitfalls/066-form-reload-preserve-edits.md)、[P-069](../pitfalls/069-list-backfill-on-start.md)、[P-077](../pitfalls/077-ui-state-machine-wiring.md)
+
+
 > 走查对象：`blender-render-console` UI v2（`design/mockup_v9.html` 的实现）
 > 素材：`docs/walkthrough/scenarios.md`（S-01 ~ S-33）；新增 v2 专属链 V-01 ~ V-05
 > 能力清单：`docs/walkthrough/capabilities.md`（C-01 ~ C-63）

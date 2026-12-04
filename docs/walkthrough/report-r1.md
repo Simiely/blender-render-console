@@ -14,6 +14,9 @@ related: []
 ---
 # 33 条链路走查报告（第 1 轮）
 
+> **当前对应坑位**（历史正文保持原样，仅加入口）：[P-030](../pitfalls/030-double-slash-blend-relative.md)、[P-031](../pitfalls/031-dropdown-single-source.md)、[P-033](../pitfalls/033-archive-full-task-definition.md)、[P-035](../pitfalls/035-ui-switch-not-wired.md)、[P-056](../pitfalls/056-dead-field-no-consumer.md)、[P-057](../pitfalls/057-cancel-vs-crash-accounting.md)、[P-058](../pitfalls/058-payload-priority-rule.md)
+
+
 > 走查对象：`blender-render-console` v0.8.1（工作区未提交改动状态）
 > 素材：`docs/walkthrough/scenarios.md`（S-01 ~ S-33）
 > 能力清单：`docs/walkthrough/capabilities.md`（C-01 ~ C-63）

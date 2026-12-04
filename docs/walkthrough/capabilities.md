@@ -14,6 +14,9 @@ related: []
 ---
 # 能力清单（走查步骤 1 产出）
 
+> **当前对应坑位**（历史正文保持原样，仅加入口）：[P-001](../pitfalls/001-blender-5-progress-format.md)、[P-002](../pitfalls/002-blender-remaining-not-total.md)、[P-003](../pitfalls/003-first-frame-eta-baseline.md)、[P-009](../pitfalls/009-output-path-hash-replacement.md)、[P-010](../pitfalls/010-engine-enum-not-capability.md)、[P-016](../pitfalls/016-blender-tmp-default-path.md)、[P-029](../pitfalls/029-scene-activation-verify.md)、[P-030](../pitfalls/030-double-slash-blend-relative.md)、[P-059](../pitfalls/059-output-format-depth-runtime.md)、[P-064](../pitfalls/064-cycles-device-two-parts.md)
+
+
 > 盘点方式：只认**程序里真实存在的入口**（GUI 控件、CLI 参数、模块函数），不认 README 里的说法。
 > 每条能力给 C-ID，供 `scenarios.md` 的覆盖矩阵引用。
 > 基线：v0.8.1，`brconsole/` 共 6075 行 / 20 模块。
